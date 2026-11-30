@@ -42,17 +42,24 @@ public struct AppKeyGate: Sendable {
     public var isWaiting: Bool { pending != nil }
 
     /// `token`: eine Marke des Aufrufers (etwa der Platz der Kachel); sie kommt in `Expired` zurück.
+    /// Im gesperrten Zustand geht nichts und wartet nichts.
     public mutating func request(_ combo: KeyCombo, for bundleID: String, token: Int, frontmost: String?,
-                                 time: TimeInterval) -> Decision {
-        guard pending == nil else { return .ignore }
+                                 time: TimeInterval, isLocked: Bool = false) -> Decision {
+        guard pending == nil, !isLocked else { return .ignore }
         if Self.same(frontmost, bundleID) { return .send(combo) }
         pending = Pending(combo: combo, bundleID: bundleID, token: token, deadline: time + timeout)
         return .activate(bundleID: bundleID)
     }
 
     /// Das vorderste Programm hat gewechselt oder Zeit ist vergangen.
-    public mutating func update(frontmost: String?, time: TimeInterval) -> (send: KeyCombo?, expired: Expired?) {
+    /// Ist der Mac inzwischen gesperrt, sind die wartenden Tasten verworfen.
+    public mutating func update(frontmost: String?, time: TimeInterval,
+                                isLocked: Bool = false) -> (send: KeyCombo?, expired: Expired?) {
         guard let waiting = pending else { return (nil, nil) }
+        if isLocked {
+            pending = nil
+            return (nil, nil)
+        }
         if time >= waiting.deadline {
             pending = nil
             return (nil, Expired(bundleID: waiting.bundleID, token: waiting.token))

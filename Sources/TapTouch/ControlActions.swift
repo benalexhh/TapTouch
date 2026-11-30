@@ -19,6 +19,9 @@ final class ControlRunner {
     private var gate = AppKeyGate()
     private var gateTimer: Timer?
     private var activationObserver: NSObjectProtocol?
+    /// Fragt die Sperre frisch ab. Wartende Tasten dürfen sich nicht nur auf die Meldung der
+    /// Sperre verlassen: Solange sie warten, liegt kein Finger auf dem Tap, der sie auffrischt.
+    var isLocked: (() -> Bool)?
     /// Der Platz der Kachel, deren Tasten gerade warten; für die Rückmeldung.
     private var waitingSlot: Int?
     /// Eine Kachel wurde ausgelöst: Index und, bei Fehlschlag, der Grund.
@@ -90,7 +93,7 @@ final class ControlRunner {
         case .shortcut(let bundleID, _, let combo):
             let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
             switch gate.request(combo, for: bundleID, token: slot, frontmost: frontmost,
-                                time: ProcessInfo.processInfo.systemUptime) {
+                                time: ProcessInfo.processInfo.systemUptime, isLocked: isLocked?() ?? false) {
             case .send(let combo):
                 sendKeys(combo, slot: slot)
             case .activate:
@@ -147,7 +150,7 @@ final class ControlRunner {
 
     private func checkGate() {
         let result = gate.update(frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
-                                 time: ProcessInfo.processInfo.systemUptime)
+                                 time: ProcessInfo.processInfo.systemUptime, isLocked: isLocked?() ?? false)
         if !gate.isWaiting { stopWaiting() }
         if let expired = result.expired {
             let name = appDisplayName(bundleID: expired.bundleID) ?? expired.bundleID

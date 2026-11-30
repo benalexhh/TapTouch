@@ -49,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.surface.reloadTiles()
             self.refreshReorder()
         }
+        pointer.controlRunner.isLocked = { [weak self] in self?.sessionLock.isLocked() ?? true }
         pointer.controlRunner.onPageChange = { [weak self] in
             self?.surface.reloadTiles()
             self?.refreshReorder()

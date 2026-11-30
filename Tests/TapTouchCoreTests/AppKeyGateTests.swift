@@ -86,4 +86,22 @@ import Testing
         let result8 = gate.request(j, for: chrome, token: 1, frontmost: nil, time: 7)
         #expect(result8 == .activate(bundleID: chrome))
     }
+
+    /// Die Sperre wird beim Schicken frisch gefragt, nicht nur über ihre Meldung.
+    @Test func nothingIsSentWhileLockedAndTheWaitingKeysAreGone() {
+        var gate = AppKeyGate()
+        _ = gate.request(j, for: chrome, token: 1, frontmost: nil, time: 0)
+        let locked = gate.update(frontmost: chrome, time: 1, isLocked: true)
+        #expect(locked.send == nil && locked.expired == nil)
+        #expect(!gate.isWaiting)
+        let unlocked = gate.update(frontmost: chrome, time: 1.5, isLocked: false)
+        #expect(unlocked.send == nil && unlocked.expired == nil)
+    }
+
+    @Test func nothingIsSentAtOnceWhileLocked() {
+        var gate = AppKeyGate()
+        let decision = gate.request(j, for: chrome, token: 1, frontmost: chrome, time: 0, isLocked: true)
+        #expect(decision == .ignore)
+        #expect(!gate.isWaiting)
+    }
 }
