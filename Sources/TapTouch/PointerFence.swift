@@ -13,7 +13,7 @@ final class PointerFence {
     /// Letzte bekannte Position außerhalb des Tap.
     private var lastOutside: CGPoint?
 
-    /// Aktiv, solange die Oberfläche sichtbar ist und nicht „Bild“ gilt.
+    /// Aktiv, solange die Oberfläche sichtbar ist und nicht „Desktop“ gilt.
     var isActive = false {
         didSet {
             guard isActive != oldValue else { return }

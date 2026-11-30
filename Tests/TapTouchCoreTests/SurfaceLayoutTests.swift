@@ -104,6 +104,6 @@ import Testing
     }
 
     @Test func titles() {
-        #expect(SurfaceMode.allCases.map(\.title) == ["Touchpad", "Tastatur", "Steuerung", "Kurzbefehle", "Bild"])
+        #expect(SurfaceMode.allCases.map(\.title) == ["Touchpad", "Tastatur", "Steuerung", "Kurzbefehle", "Desktop"])
     }
 }

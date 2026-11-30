@@ -30,7 +30,7 @@ Logitech oder Apple.
   „Bildschirmaufnahme“. Ohne ihn zeigt das Tap kein Bild.
 - **Ein zweiter Bildschirm** (der eingebaute zählt): Touchpad, Tastatur,
   Steuerung und Kurzbefehle bedienen den Mac auf den übrigen Bildschirmen.
-  Ist das Tap der einzige Bildschirm, bleibt nur die Ansicht „Bild“.
+  Ist das Tap der einzige Bildschirm, bleibt nur die Ansicht „Desktop“.
 - Zwei Freigaben für TapTouch in Systemeinstellungen → Datenschutz &
   Sicherheit: **Eingabeüberwachung** (Finger lesen) und
   **Bedienungshilfen** (Zeiger und Tasten steuern).
@@ -96,7 +96,7 @@ Auf dem Tap liegt eine eigene Oberfläche mit einer Leiste zum Umschalten:
 | Tastatur | Bildschirmtastatur in der Belegung des Systems |
 | Steuerung | Lautstärke, Helligkeit, Wiedergabe und frei belegbare Kacheln |
 | Kurzbefehle | ausgewählte Kurzbefehle der Kurzbefehle-App als Kacheln |
-| Bild | Oberfläche tritt zurück, das Tap ist ein normaler Touch-Bildschirm; der Knopf unten rechts führt zurück |
+| Desktop | Oberfläche tritt zurück, das Tap zeigt den Schreibtisch und ist ein normaler Touch-Bildschirm; der Knopf unten rechts führt zurück |
 
 Touchpad:
 
@@ -207,7 +207,7 @@ Ziehen umordnen.
 - Die Ansicht „Kurzbefehle“ zeigt für alle dasselbe Symbol; die Symbole und Farben
   der Kurzbefehle-App gibt macOS nicht heraus. Es gibt kein Blättern.
 
-- Nur in der Ansicht „Bild“: macOS hat nur einen Mauszeiger, eine Berührung
+- Nur in der Ansicht „Desktop“: macOS hat nur einen Mauszeiger, eine Berührung
   holt ihn auf das Tap. Mit „Zeiger springt zurück“ kehrt er danach zurück.
   Ein Tipp aktiviert dort die angetippte App; der Tastatur-Fokus wandert mit.
 - Solange der Mac gesperrt ist, löst das Tap nichts aus, auch nicht die

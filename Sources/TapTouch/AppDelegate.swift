@@ -194,7 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Die Ansicht „Bild“ braucht Zeit-Ticks für langes Drücken und das Ende einer Folge.
+    /// Die Ansicht „Desktop“ braucht Zeit-Ticks für langes Drücken und das Ende einer Folge.
     private func updateTickTimer() {
         guard controller.needsTicks, tickTimer == nil else { return }
         let timer = Timer(timeInterval: 0.02, repeats: true) { [weak self] timer in

@@ -135,7 +135,7 @@ final class SurfaceWindowController {
         if model.armedModifiers != controller.keyboard.armedModifiers { model.armedModifiers = controller.keyboard.armedModifiers }
         if model.isCapsLockOn != controller.keyboard.isCapsLockOn { model.isCapsLockOn = controller.keyboard.isCapsLockOn }
 
-        // In der Ansicht „Bild“ bleibt nur der Zurück-Knopf stehen.
+        // In der Ansicht „Desktop“ bleibt nur der Zurück-Knopf stehen.
         var target = bounds
         if mode == .screen, let button = SurfaceLayout(mode: .screen).frame(of: .backButton) {
             target = CGRect(x: bounds.minX + button.minX * bounds.width,
@@ -372,7 +372,7 @@ private struct SurfaceView: View {
         }
     }
 
-    /// Ansicht „Bild“: ein rundes Stück Glas über dem echten Schreibtisch.
+    /// Ansicht „Desktop“: ein rundes Stück Glas über dem echten Schreibtisch.
     private func backButton(size: CGSize) -> some View {
         let diameter = min(size.width, size.height) * 0.86
         let isPressed = model.pressed == .backButton

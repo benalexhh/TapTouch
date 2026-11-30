@@ -13,7 +13,7 @@ public protocol SurfaceEnvironment: PointerEnvironment {
 }
 
 /// Entscheidet je nach Ansicht, was mit den Fingern geschieht: Leiste,
-/// Touchpad oder der bisherige Touch-Bildschirm (Ansicht „Bild“).
+/// Touchpad oder der bisherige Touch-Bildschirm (Ansicht „Desktop“).
 public final class SurfaceController {
     public private(set) var mode: SurfaceMode
     public var isEnabled = true {
@@ -34,7 +34,7 @@ public final class SurfaceController {
     }
     /// Ansicht oder Hervorhebung hat sich geändert.
     public var onChange: (() -> Void)?
-    /// Die bisherige Touch-Logik für die Ansicht „Bild“.
+    /// Die bisherige Touch-Logik für die Ansicht „Desktop“.
     public let screenPipeline: TouchPipeline
     /// Die Bildschirmtastatur; zum Zeichnen lesbar (gedrückte Tasten, aktive Sondertasten).
     public private(set) var keyboard: KeyboardState
@@ -219,7 +219,7 @@ public final class SurfaceController {
         notifyIfDashChanged(from: before)
     }
 
-    /// Zurück zur zuletzt benutzten Ansicht außer „Bild“.
+    /// Zurück zur zuletzt benutzten Ansicht außer „Desktop“.
     public func showSurface() {
         setMode(lastSurfaceMode)
     }

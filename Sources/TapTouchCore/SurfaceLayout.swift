@@ -10,7 +10,7 @@ public enum SurfaceMode: String, CaseIterable, Sendable {
         case .keyboard: "Tastatur"
         case .keys: "Steuerung"
         case .dashboards: "Kurzbefehle"
-        case .screen: "Bild"
+        case .screen: "Desktop"
         }
     }
 }
