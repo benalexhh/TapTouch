@@ -109,10 +109,18 @@ final class SettingsModel: ObservableObject {
 
     // MARK: Seite eines Programms
 
-    /// `false`, wenn nichts hinzugefügt wurde (Seite voll, Befehl schon da, Datei geändert).
-    func addMenuCommand(_ path: MenuPath, title: String?, symbol: String?, toTile tile: Int) -> Bool {
+    /// `expected`: die Programm-Kachel, für die das Blatt geöffnet wurde. Liegt dort inzwischen
+    /// etwas anderes, wird nichts geändert. `false`, wenn nichts hinzugefügt wurde.
+    func addMenuCommand(_ path: MenuPath, title: String?, symbol: String?, to expected: ControlTile,
+                        atTile tile: Int) -> Bool {
         controlNote = nil
-        return edit { $0.addMenuCommand(path, title: title, symbol: symbol, toTile: tile) }
+        var added = false
+        edit { document in
+            guard document.holds(expected, atTile: tile) else { return }
+            added = document.addMenuCommand(path, title: title, symbol: symbol, toTile: tile)
+        }
+        if !added { controlNote = texts.settingsFileChanged }
+        return added
     }
 
     func removeShortcut(at index: Int, ofTile tile: Int) {
@@ -125,13 +133,20 @@ final class SettingsModel: ObservableObject {
         edit { $0.moveShortcut(from: from, to: to, ofTile: tile) }
     }
 
+    /// `expected`: die Kachel, für die das Blatt geöffnet wurde. Liegt dort inzwischen eine
+    /// andere, wird nichts geändert.
     /// `alternates`: die weiteren Namen eines Menübefehls; `nil` lässt sie, wie sie sind.
-    func updateShortcut(at index: Int, ofTile tile: Int, title: String?, symbol: String?, alternates: [String]?) {
+    func updateShortcut(_ expected: ControlTile, at index: Int, ofTile tile: Int, title: String?, symbol: String?,
+                        alternates: [String]?) {
         controlNote = nil
+        var found = false
         edit { document in
+            guard document.holds(expected, at: index, ofTile: tile) else { return }
+            found = true
             document.updateShortcut(at: index, ofTile: tile, title: title, symbol: symbol)
             if let alternates { document.setAlternates(alternates, at: index, ofTile: tile) }
         }
+        if !found { controlNote = texts.settingsFileChanged }
     }
 
     func openFile() {
@@ -182,6 +197,8 @@ private struct ControlsTab: View {
     @ObservedObject var model: SettingsModel
     /// Die gewählte Kachel; bei einem Programm erscheint darunter seine Seite.
     @State private var selection: Int?
+    /// Was die gewählte Kachel tut. Liegt an ihrer Stelle etwas anderes, endet die Auswahl.
+    @State private var selectedAction: TileAction?
 
     /// Die gewählte Kachel, wenn sie ein Programm ist.
     private var selectedApp: Int? {
@@ -253,6 +270,15 @@ private struct ControlsTab: View {
                 .foregroundStyle(.secondary)
         }
         .padding(.top, 8)
+        .onChange(of: selection) {
+            selectedAction = selection.flatMap { model.tiles.indices.contains($0) ? model.tiles[$0].action : nil }
+        }
+        .onChange(of: model.tiles) {
+            guard let selection else { return }
+            if !model.tiles.indices.contains(selection) || model.tiles[selection].action != selectedAction {
+                self.selection = nil
+            }
+        }
     }
 
     private func kind(of tile: ControlTile) -> String {

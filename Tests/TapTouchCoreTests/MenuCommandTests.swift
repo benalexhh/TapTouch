@@ -154,4 +154,13 @@ import Testing
         #expect(!MenuCommand.isSame(a, MenuPath(names: ["Tab", "Laut"])))
         #expect(!MenuCommand.isSame(a, MenuPath(names: ["Tab", "Unter", "Stumm"])))
     }
+
+    /// Das Ersatz-Kürzel geht an das vorderste Programm: Ist das inzwischen ein anderes, geht nichts.
+    @Test func fallbackKeysAreOnlySentWhileTheAppIsInFront() {
+        #expect(MenuCommand.decide(.missing, fallback: combo, canRetry: false, appIsInFront: false) == .notInFront)
+        #expect(MenuCommand.decide(.missing, fallback: combo, canRetry: false, appIsInFront: true) == .sendKeys(combo))
+        #expect(MenuCommand.decide(.missing, fallback: nil, canRetry: false, appIsInFront: false) == .notFound)
+        #expect(MenuCommand.decide(.found([0, 1]), fallback: combo, canRetry: false, appIsInFront: false) == .press([0, 1]))
+        #expect(MenuCommand.decide(.missing, fallback: combo, canRetry: true, appIsInFront: false) == nil)
+    }
 }

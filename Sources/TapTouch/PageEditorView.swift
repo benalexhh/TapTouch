@@ -14,11 +14,19 @@ struct PageEditorView: View {
     @ObservedObject var model: SettingsModel
     /// Die Stelle der Programm-Kachel in der Steuerung.
     let tileIndex: Int
-    @State private var isAdding = false
+    @State private var adding: AddTarget?
     @State private var editing: EditTarget?
+
+    /// Die Blätter merken sich, wofür sie geöffnet wurden: Ändert sich die Datei darunter,
+    /// schließen sie, statt eine andere Kachel zu treffen.
+    private struct AddTarget: Identifiable {
+        let id = UUID()
+        let tile: ControlTile
+    }
 
     private struct EditTarget: Identifiable {
         let id: Int
+        let shortcut: ControlTile
     }
 
     private var tile: ControlTile? {
@@ -47,24 +55,30 @@ struct PageEditorView: View {
                     .frame(height: 170)
                 }
                 HStack {
-                    Button(texts.addMenuCommand) { isAdding = true }
+                    Button(texts.addMenuCommand) { adding = AddTarget(tile: tile) }
                         .disabled(!model.canEditControls || isFull)
                     if isFull {
                         Text(texts.pageCapacity(ControlLayout.maxPageShortcuts)).font(.callout).foregroundStyle(.secondary)
                     }
                 }
             }
-            .sheet(isPresented: $isAdding) {
-                MenuCommandSheet(bundleID: bundleID, existing: tile.shortcuts) { path, title, symbol in
-                    model.addMenuCommand(path, title: title, symbol: symbol, toTile: tileIndex)
+            .sheet(item: $adding) { target in
+                MenuCommandSheet(bundleID: bundleID, existing: target.tile.shortcuts) { path, title, symbol in
+                    model.addMenuCommand(path, title: title, symbol: symbol, to: target.tile, atTile: tileIndex)
                 }
             }
             .sheet(item: $editing) { target in
-                if tile.shortcuts.indices.contains(target.id) {
-                    ShortcutEditSheet(bundleID: bundleID, tile: tile.shortcuts[target.id]) { title, symbol, alternates in
-                        model.updateShortcut(at: target.id, ofTile: tileIndex, title: title, symbol: symbol,
-                                             alternates: alternates)
-                    }
+                ShortcutEditSheet(bundleID: bundleID, tile: target.shortcut) { title, symbol, alternates in
+                    model.updateShortcut(target.shortcut, at: target.id, ofTile: tileIndex, title: title,
+                                         symbol: symbol, alternates: alternates)
+                }
+            }
+            .onChange(of: model.tiles) {
+                let current = self.tile
+                if let adding, current != adding.tile { self.adding = nil }
+                if let editing, !(current?.shortcuts.indices.contains(editing.id) == true
+                    && current?.shortcuts[editing.id] == editing.shortcut) {
+                    self.editing = nil
                 }
             }
         }
@@ -84,7 +98,7 @@ struct PageEditorView: View {
                 Text(site).font(.caption).foregroundStyle(.secondary)
             }
             Button {
-                editing = EditTarget(id: index)
+                editing = EditTarget(id: index, shortcut: shortcut)
             } label: {
                 Image(systemName: "pencil")
             }
@@ -102,7 +116,7 @@ struct PageEditorView: View {
         }
         .contentShape(Rectangle())
         .onTapGesture(count: 2) {
-            if model.canEditControls { editing = EditTarget(id: index) }
+            if model.canEditControls { editing = EditTarget(id: index, shortcut: shortcut) }
         }
     }
 

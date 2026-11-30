@@ -92,11 +92,17 @@ enum MenuReader {
                 target = level[index]
                 if depth < indexPath.count - 1 { level = try items(of: level[index]) }
             }
-            guard let target, try attribute(target, kAXTitleAttribute) as? String == expectedTitle,
-                  AXUIElementPerformAction(target, kAXPressAction as CFString) == .success else {
+            guard let target, try attribute(target, kAXTitleAttribute) as? String == expectedTitle else {
                 return .failure(.noAnswer)
             }
-            return .success(())
+            switch AXUIElementPerformAction(target, kAXPressAction as CFString) {
+            case .success, .cannotComplete:
+                // Der Eintrag hat eben noch geantwortet. Läuft jetzt die Frist ab, hält der Befehl
+                // selbst das Programm auf, etwa mit einem Dialog („Drucken …“): Er ist ausgelöst.
+                return .success(())
+            default:
+                return .failure(.noAnswer)
+            }
         } catch {
             return .failure(error as? Failure ?? .noAnswer)
         }

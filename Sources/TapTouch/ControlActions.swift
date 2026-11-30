@@ -110,6 +110,8 @@ final class ControlRunner {
 
     /// Verwirft Tasten, die noch auf ihr Programm warten (Sperre, Zurück, Seite geschlossen).
     func cancelPendingKeys() {
+        // Auch ein Menübefehl, der gerade gesucht wird, gilt damit nicht mehr.
+        pages.invalidatePending()
         gate.cancel()
         waitingSlot = nil
         stopWaiting()
@@ -199,13 +201,21 @@ final class ControlRunner {
                     return self.finishMenu(slot: slot, error: self.menuError(failure, bundleID: bundleID))
                 }
                 let name = path.names.last ?? ""
+                // Das Ersatz-Kürzel ginge an das vorderste Programm: Das muss noch das der Kachel sein.
+                let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.lowercased()
                 guard let outcome = MenuCommand.decide(MenuCommand.find(path, in: menus), fallback: path.fallback,
-                                                       canRetry: canRetry) else { return retry() }
+                                                       canRetry: canRetry,
+                                                       appIsInFront: frontmost == bundleID.lowercased()) else {
+                    return retry()
+                }
                 switch outcome {
                 case .unavailable:
                     self.finishMenu(slot: slot, error: texts.commandUnavailable(name))
                 case .notFound:
                     self.finishMenu(slot: slot, error: texts.commandNotFound(name))
+                case .notInFront:
+                    self.finishMenu(slot: slot,
+                                    error: texts.appNotInFront(appDisplayName(bundleID: bundleID) ?? bundleID))
                 case .sendKeys(let combo):
                     self.menuBusy = false
                     self.sendKeys(combo, slot: slot)

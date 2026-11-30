@@ -109,4 +109,33 @@ import Testing
         pages.open(bundleID: "com.google.Chrome")
         #expect(pages.tap(slot: 1, in: page) == .shortcut(bundleID: "com.google.Chrome", index: 0, action: .menu(path)))
     }
+
+    /// Zurück und gleich wieder öffnen: Was vorher auf der Seite unterwegs war, gilt nicht mehr.
+    @Test func reopeningAPageIsNotTheSamePageAsBefore() {
+        var pages = ControlPages()
+        pages.open(bundleID: "com.google.Chrome")
+        let before = pages
+        pages.close()
+        pages.open(bundleID: "com.google.Chrome")
+        #expect(pages != before)
+        #expect(pages.openTile(in: tiles) == 1)
+    }
+
+    @Test func invalidatingMakesAnOpenPageDifferFromItsEarlierSelf() {
+        var pages = ControlPages()
+        pages.open(bundleID: "com.google.Chrome")
+        let before = pages
+        pages.invalidatePending()
+        #expect(pages != before)
+        #expect(pages.openBundleID == "com.google.Chrome")
+    }
+
+    @Test func nothingChangesWithoutAnEvent() {
+        var pages = ControlPages()
+        pages.open(bundleID: "com.google.Chrome")
+        let before = pages
+        let closed = pages.sync(with: tiles)
+        #expect(!closed)
+        #expect(pages == before)
+    }
 }

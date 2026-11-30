@@ -53,17 +53,24 @@ public enum MenuCommand {
         /// Ausgegraut: nichts tun, auch kein Ersatz.
         case unavailable
         case notFound
+        /// Der Befehl ist nicht zu finden, und sein Programm ist nicht mehr vorn: Das Ersatz-Kürzel
+        /// ginge an ein anderes Programm.
+        case notInFront
     }
 
     /// `canRetry`: Es darf noch einmal gesucht werden, weil das Programm gerade erst nach vorn
     /// kam und seine Menüs vielleicht noch nicht hat. Dann `nil` statt aufzugeben.
-    public static func decide(_ lookup: Lookup, fallback: KeyCombo?, canRetry: Bool) -> Outcome? {
+    /// `appIsInFront`: Das Programm der Kachel ist jetzt das vorderste. Nur dann darf das
+    /// Ersatz-Kürzel gehen; ein Befehl im Menü trifft dagegen immer sein Programm.
+    public static func decide(_ lookup: Lookup, fallback: KeyCombo?, canRetry: Bool,
+                              appIsInFront: Bool = true) -> Outcome? {
         switch lookup {
         case .found(let indexPath): return .press(indexPath)
         case .disabled: return .unavailable
         case .missing:
             if canRetry { return nil }
-            return fallback.map(Outcome.sendKeys) ?? .notFound
+            guard let fallback else { return .notFound }
+            return appIsInFront ? .sendKeys(fallback) : .notInFront
         }
     }
 

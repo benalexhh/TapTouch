@@ -63,6 +63,18 @@ public struct ControlDocument {
 
     // MARK: Seite eines Programms
 
+    /// Liegt an dieser Stelle noch genau diese Kachel? Ein offenes Blatt fragt das, bevor es
+    /// ändert: Die Datei kann sich geändert haben, seit es geöffnet wurde.
+    public func holds(_ expected: ControlTile, atTile tile: Int) -> Bool {
+        tiles.indices.contains(tile) && tiles[tile] == expected
+    }
+
+    /// Dasselbe für eine Kachel auf der Seite eines Programms.
+    public func holds(_ expected: ControlTile, at index: Int, ofTile tile: Int) -> Bool {
+        tiles.indices.contains(tile) && tiles[tile].shortcuts.indices.contains(index)
+            && tiles[tile].shortcuts[index] == expected
+    }
+
     /// Ändert die Kürzel-Liste der Programm-Kachel `tile`. `change` liefert `false`, wenn es
     /// nichts zu ändern gab. Ergibt die Änderung keine gültige Datei, bleibt alles, wie es war.
     private mutating func editPage(ofTile tile: Int, _ change: (inout [[String: Any]]) -> Bool) -> Bool {

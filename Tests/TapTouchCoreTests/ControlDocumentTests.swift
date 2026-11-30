@@ -311,4 +311,24 @@ import Testing
         #expect(!onKeys)
         check(d)
     }
+
+    /// Ein offenes Blatt merkt sich, wofür es geöffnet wurde: Liegt dort inzwischen etwas
+    /// anderes, darf es nichts ändern.
+    @Test func knowsWhetherATileIsStillWhereASheetExpectsIt() {
+        var d = document(file([safari, handwritten, spotlight]))!
+        let chromeTile = d.tiles[1]
+        let shortcut = chromeTile.shortcuts[0]
+        #expect(d.holds(chromeTile, atTile: 1))
+        #expect(d.holds(shortcut, at: 0, ofTile: 1))
+        #expect(!d.holds(chromeTile, atTile: 0))
+        #expect(!d.holds(chromeTile, atTile: 9))
+        #expect(!d.holds(shortcut, at: 1, ofTile: 1))
+        #expect(!d.holds(shortcut, at: 0, ofTile: 0))
+        d.move(from: 1, to: 0)
+        #expect(!d.holds(chromeTile, atTile: 1))
+        #expect(d.holds(chromeTile, atTile: 0))
+        d.addMenuCommand(mute, title: nil, symbol: nil, toTile: 0)
+        #expect(!d.holds(chromeTile, atTile: 0))
+        #expect(d.holds(shortcut, at: 0, ofTile: 0))
+    }
 }

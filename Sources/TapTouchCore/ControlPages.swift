@@ -15,8 +15,17 @@ public enum PageTap: Equatable, Sendable {
 /// übersteht.
 public struct ControlPages: Equatable, Sendable {
     public private(set) var openBundleID: String?
+    /// Zählt bei jedem Öffnen, Schließen und Verwerfen hoch. So ist eine Seite, die geschlossen
+    /// und gleich wieder geöffnet wurde, nicht dieselbe wie vorher: Was auf der alten unterwegs
+    /// war (ein Menübefehl, eine Rückmeldung), gilt für die neue nicht.
+    private var generation = 0
 
     public init() {}
+
+    /// Was auf der offenen Seite noch unterwegs ist, soll nicht mehr gelten (Sperre, Zurück).
+    public mutating func invalidatePending() {
+        generation += 1
+    }
 
     /// Die Kachel, deren Seite offen ist: die erste dieses Programms, die Kürzel hat.
     public func openTile(in tiles: [ControlTile]) -> Int? {
@@ -49,14 +58,17 @@ public struct ControlPages: Equatable, Sendable {
     }
 
     public mutating func open(bundleID: String) {
+        generation += 1
         openBundleID = bundleID
     }
 
     /// `true`, wenn eine Seite offen war.
     @discardableResult
     public mutating func close() -> Bool {
-        defer { openBundleID = nil }
-        return openBundleID != nil
+        guard openBundleID != nil else { return false }
+        generation += 1
+        openBundleID = nil
+        return true
     }
 
     /// Nach geänderter Belegung: schließt die Seite, wenn ihr Programm fehlt oder keine Kürzel
@@ -64,6 +76,7 @@ public struct ControlPages: Equatable, Sendable {
     @discardableResult
     public mutating func sync(with tiles: [ControlTile]) -> Bool {
         guard openBundleID != nil, openTile(in: tiles) == nil else { return false }
+        generation += 1
         openBundleID = nil
         return true
     }
