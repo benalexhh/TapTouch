@@ -58,7 +58,9 @@ private struct DesktopBackdrop: NSViewRepresentable {
 final class SurfaceWindowController {
     private let controller: SurfaceController
     private let model = SurfaceModel()
-    private let panel: SurfacePanel
+    private var panel: SurfacePanel
+    /// Das Fenster war versteckt, weil der Tap-Bildschirm fehlte oder Touch aus war.
+    private var wasHidden = true
     private let labels = KeyLabelProvider()
     private let runner: ControlRunner
     private let dashStore: DashStore
@@ -69,19 +71,7 @@ final class SurfaceWindowController {
         self.controller = controller
         self.runner = runner
         self.dashStore = dashStore
-        panel = SurfacePanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
-                             backing: .buffered, defer: false)
-        panel.level = .statusBar
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
-        panel.hidesOnDeactivate = false
-        panel.hasShadow = false
-        panel.isReleasedWhenClosed = false
-        // Durchsichtig: Hinter der Oberfläche liegt der echte Schreibtisch des Tap.
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        // Echte Klicks (Maus, die sich aufs Tap verirrt) werden geschluckt, nicht durchgereicht.
-        panel.ignoresMouseEvents = false
-        panel.contentView = NSHostingView(rootView: SurfaceView(model: model, labels: labels))
+        panel = Self.makePanel(model: model, labels: labels)
         labels.onChange = { [weak self] in self?.model.labelsVersion += 1 }
 
         runner.volume.onChange = { [weak self] in self?.refreshVolume() }
@@ -96,11 +86,37 @@ final class SurfaceWindowController {
         reloadDash()
     }
 
+    private static func makePanel(model: SurfaceModel, labels: KeyLabelProvider) -> SurfacePanel {
+        let panel = SurfacePanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                                 backing: .buffered, defer: false)
+        panel.level = .statusBar
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        panel.hidesOnDeactivate = false
+        panel.hasShadow = false
+        panel.isReleasedWhenClosed = false
+        // Durchsichtig: Hinter der Oberfläche liegt der echte Schreibtisch des Tap.
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        // Echte Klicks (Maus, die sich aufs Tap verirrt) werden geschluckt, nicht durchgereicht.
+        panel.ignoresMouseEvents = false
+        panel.contentView = NSHostingView(rootView: SurfaceView(model: model, labels: labels))
+        return panel
+    }
+
     /// Zeigt, versteckt und platziert das Fenster passend zu Ansicht und Tap-Bildschirm.
     func refresh(tapDisplay: DisplayFinder.State, enabled: Bool) {
         guard enabled, case .found(let bounds) = tapDisplay else {
             panel.orderOut(nil)
+            wasHidden = true
             return
+        }
+        if wasHidden {
+            // Der Tap-Bildschirm ist (wieder) da. Ein Fenster, das einen verschwundenen Bildschirm
+            // überlebt hat, verliert die Unschärfe hinter sich: Der Schreibtisch scheint dann
+            // scharf durch und die Schrift ist kaum lesbar. Deshalb jedes Mal ein frisches Fenster.
+            wasHidden = false
+            panel.close()
+            panel = Self.makePanel(model: model, labels: labels)
         }
         let mode = controller.effectiveMode
         // Der Zustand wird ohne Animation gesetzt. Welche Teile gleiten oder ausklingen,
