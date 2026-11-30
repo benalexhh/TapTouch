@@ -86,6 +86,10 @@ extension Texts {
         pick("Mehr als \(limit) Kürzel: nur die ersten \(limit) werden gezeigt.",
              "More than \(limit) key combinations: only the first \(limit) are shown.")
     }
+    func siteUnreadable(_ value: String) -> String {
+        pick("Seite „\(value)“ ist nicht lesbar.", "Site \"\(value)\" cannot be read.")
+    }
+    var siteNotText: String { pick("„seite“ ist kein Text.", "\"seite\" is not text.") }
     var shortcutsNotAList: String { pick("„kacheln“ ist keine Liste.", "\"kacheln\" is not a list.") }
     var shortcutsOnlyForApps: String {
         pick("„kacheln“ gibt es nur bei Programmen.", "\"kacheln\" is only possible for apps.")

@@ -267,4 +267,32 @@ import Testing
         #expect(result.config?.tiles.count == 1)
         #expect(result.problem == nil)
     }
+
+    // MARK: Seite eines Kürzels
+
+    @Test func keyCombinationCanNameItsWebSite() {
+        let config = parse(file([chrome("""
+            [ { "wert": "j", "seite": "https://www.YouTube.com/watch" }, { "wert": "cmd+t" } ]
+            """)])).config
+        #expect(config?.problems == [])
+        #expect(config?.tiles[0].shortcuts.map(\.site) == ["youtube.com", nil])
+    }
+
+    @Test func unreadableSiteIsAProblemButTheKeyCombinationStays() {
+        let list = "[ { \"wert\": \"j\", \"seite\": \"obsidian://x\" }, { \"wert\": \"l\", \"seite\": 5 } ]"
+        let german = parse(file([chrome(list)])).config
+        #expect(german?.tiles[0].shortcuts.count == 2)
+        #expect(german?.tiles[0].shortcuts.map(\.site) == [nil, nil])
+        #expect(german?.problems == ["Kachel 1, Kürzel 1: Seite „obsidian://x“ ist nicht lesbar.",
+                                     "Kachel 1, Kürzel 2: „seite“ ist kein Text."])
+        #expect(english(file([chrome(list)])).config?.problems
+            == ["Tile 1, key combination 1: Site \"obsidian://x\" cannot be read.",
+                "Tile 1, key combination 2: \"seite\" is not text."])
+    }
+
+    @Test func siteOnAMainPageTileIsIgnored() {
+        let config = parse(file(["{ \"aktion\": \"tasten\", \"wert\": \"f11\", \"seite\": \"youtube.com\" }"])).config
+        #expect(config?.problems == [])
+        #expect(config?.tiles[0].site == nil)
+    }
 }

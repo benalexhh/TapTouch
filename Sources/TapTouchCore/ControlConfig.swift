@@ -56,11 +56,17 @@ public struct ControlTile: Equatable, Sendable {
     /// Nur bei Programmen: die Tastenkürzel-Kacheln ihrer Seite. Jede hat ein Kürzel als Aktion.
     public let shortcuts: [ControlTile]
 
-    public init(title: String?, symbol: String?, action: TileAction, shortcuts: [ControlTile] = []) {
+    /// Nur bei Kürzeln einer Programm-Seite: der Rechnername der Webseite, zu der das Kürzel
+    /// gehört. Ihre Kachel zeigt das Symbol der Seite als Abzeichen.
+    public let site: String?
+
+    public init(title: String?, symbol: String?, action: TileAction, shortcuts: [ControlTile] = [],
+                site: String? = nil) {
         self.title = title
         self.symbol = symbol
         self.action = action
         self.shortcuts = shortcuts
+        self.site = site
     }
 
     /// Ein Programm mit eigenen Kürzeln: Tippen öffnet seine Seite.
@@ -159,7 +165,22 @@ public struct ControlConfig: Equatable, Sendable {
         var problems: [String] = []
         for (index, entry) in entries.enumerated() {
             switch tile(from: entry, texts: texts, onPage: true) {
-            case .success(let shortcut): result.append(shortcut)
+            case .success(let shortcut):
+                var site: String?
+                if let raw = (entry as? [String: Any])?["seite"] {
+                    let reason: String?
+                    if let text = raw as? String {
+                        site = SiteIcon.host(from: text)
+                        reason = site == nil ? texts.siteUnreadable(text) : nil
+                    } else {
+                        reason = texts.siteNotText
+                    }
+                    if let reason {
+                        problems.append(texts.shortcutProblem(tile: number, number: index + 1, reason: reason))
+                    }
+                }
+                result.append(ControlTile(title: shortcut.title, symbol: shortcut.symbol, action: shortcut.action,
+                                          site: site))
             case .failure(let reason):
                 problems.append(texts.shortcutProblem(tile: number, number: index + 1, reason: reason.text))
             }

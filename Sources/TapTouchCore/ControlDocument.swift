@@ -14,7 +14,7 @@ public struct ControlDocument {
 
     private static let listKey = "kacheln"
     /// Diese Felder stehen vorn, in dieser Reihenfolge; alle übrigen folgen alphabetisch.
-    private static let fieldOrder = ["titel", "symbol", "aktion", "wert"]
+    private static let fieldOrder = ["titel", "symbol", "aktion", "wert", "seite"]
 
     /// `nil`, wenn die Datei als Ganzes nicht lesbar ist oder einzelne Kacheln Probleme haben:
     /// Was die App nicht versteht, darf sie nicht überschreiben.

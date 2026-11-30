@@ -172,4 +172,13 @@ import Testing
         let broken = "{ \"aktion\": \"app\", \"wert\": \"com.google.Chrome\", \"kacheln\": [{ \"wert\": \"cmd+foo\" }] }"
         #expect(document(file([safari, broken])) == nil)
     }
+
+    @Test func siteSurvivesEveryEdit() {
+        let tile = "{ \"aktion\": \"app\", \"wert\": \"com.google.Chrome\", \"kacheln\": [{ \"wert\": \"j\", \"seite\": \"YouTube.com\" }] }"
+        var d = document(file([safari, tile]))!
+        d.move(from: 1, to: 0)
+        d.addApp(bundleID: "com.apple.Notes")
+        #expect(text(d).contains("{ \"wert\": \"j\", \"seite\": \"YouTube.com\" }"))
+        #expect(ControlDocument(data: d.fileData())?.tiles[0].shortcuts[0].site == "youtube.com")
+    }
 }
