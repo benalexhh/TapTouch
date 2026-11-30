@@ -9,7 +9,27 @@ final class ControlRunner {
         didSet {
             // Die Kachel der offenen Seite ist weg oder hat keine Kürzel mehr: Seite schließen.
             if pages.sync(with: config.tiles) { cancelPendingKeys() }
+            refreshSiteWatch()
         }
+    }
+    /// Die Webseite, die im Programm der offenen Seite gerade der aktive Tab ist; `nil`, wenn
+    /// keine Seite offen ist oder sich keine Adresse lesen lässt.
+    private(set) var currentSite: String?
+    /// `false`: Die Steuerung ist am Tap gerade nicht zu sehen; dann wird nicht nachgefragt.
+    var mayWatchSite: (() -> Bool)?
+    private var siteTimer: Timer?
+    private var siteObserver: NSObjectProtocol?
+    private var siteReadRunning = false
+    /// Die Webseite der Kachel, deren Aktion gerade auf ihr Programm wartet.
+    private var waitingSite: String?
+
+    /// So viele Plätze zeigt das Raster der Steuerung gerade.
+    var slotCount: Int { pages.slotCount(in: config.tiles, site: currentSite) }
+
+    /// Die Stellen der Kacheln, die auf der offenen Programm-Seite gerade zu sehen sind.
+    var visibleShortcutIndices: [Int] {
+        guard let open = pages.openTile(in: config.tiles) else { return [] }
+        return PageView.visible(config.tiles[open].shortcuts, onSite: currentSite)
     }
     /// Welche Seite die Steuerung zeigt: die normalen Kacheln oder die Kürzel eines Programms.
     private(set) var pages = ControlPages()
@@ -61,7 +81,7 @@ final class ControlRunner {
 
     /// Ein Platz im Raster wurde getippt. Was dort liegt, hängt von der offenen Seite ab.
     private func trigger(slot: Int) {
-        guard let tap = pages.tap(slot: slot, in: config.tiles) else { return }
+        guard let tap = pages.tap(slot: slot, in: config.tiles, site: currentSite) else { return }
         switch tap {
         case .tile(let index):
             let tile = config.tiles[index]
@@ -85,20 +105,26 @@ final class ControlRunner {
                 if let error { self?.lastError = texts.tileError(title: displayTitle(tile), reason: error) }
             }
             pages.open(bundleID: bundleID)
+            currentSite = nil
             onPageChange?()
+            refreshSiteWatch()
         case .back:
             cancelPendingKeys()
             pages.close()
             onPageChange?()
-        case .shortcut(let bundleID, _, let action):
+            refreshSiteWatch()
+        case .shortcut(let bundleID, let index, let action):
             // Ein Menübefehl ist noch unterwegs: Weitere Tipps auf der Seite tun solange nichts.
-            guard !menuBusy else { return }
+            guard !menuBusy, let open = pages.openTile(in: config.tiles),
+                  config.tiles[open].shortcuts.indices.contains(index) else { return }
+            let site = config.tiles[open].shortcuts[index].site
             let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
             switch gate.request(action, for: bundleID, token: slot, frontmost: frontmost,
                                 time: ProcessInfo.processInfo.systemUptime, isLocked: isLocked?() ?? false) {
             case .send(let action):
-                performPageAction(action, slot: slot, activated: false)
+                performPageAction(action, slot: slot, activated: false, site: site)
             case .activate:
+                waitingSite = site
                 bringForward(bundleID, slot: slot)
             case .ignore:
                 break
@@ -121,12 +147,110 @@ final class ControlRunner {
     private func pageTitle(slot: Int) -> String {
         guard let open = pages.openTile(in: config.tiles) else { return "" }
         let shortcuts = config.tiles[open].shortcuts
-        return shortcuts.indices.contains(slot - 1) ? displayTitle(shortcuts[slot - 1]) : displayTitle(config.tiles[open])
+        let visible = PageView.visible(shortcuts, onSite: currentSite)
+        return visible.indices.contains(slot - 1) ? displayTitle(shortcuts[visible[slot - 1]]) : displayTitle(config.tiles[open])
     }
 
-    /// Das Programm ist vorn: Tasten schicken oder Menübefehl auslösen.
-    /// `activated`: Es musste dafür erst nach vorn geholt werden.
-    private func performPageAction(_ action: TileAction, slot: Int, activated: Bool) {
+    /// Das Programm ist vorn. Eine Kachel mit Webseite prüft jetzt frisch, ob diese noch offen
+    /// ist und ob der Cursor in einem Textfeld des Programms steht; erst dann geschieht etwas.
+    /// `activated`: Das Programm musste erst nach vorn geholt werden.
+    private func performPageAction(_ action: TileAction, slot: Int, activated: Bool, site: String?) {
+        guard let site else { return performChecked(action, slot: slot, activated: activated) }
+        guard let open = pages.openTile(in: config.tiles), case .app(let bundleID) = config.tiles[open].action,
+              !menuBusy else { return }
+        menuBusy = true
+        let shown = pages
+        // Buchstabentasten landen in einem Textfeld als Text; Kürzel mit ⌘ oder ⌃ nicht.
+        var typesText = false
+        if case .keys(let combo) = action {
+            typesText = !combo.modifiers.contains(.command) && !combo.modifiers.contains(.control)
+        }
+        menuQueue.async { [weak self] in
+            let host = SiteReader.currentHost(bundleID: bundleID)
+            let isOnSite = host.map { PageView.matches(host: $0, site: site) } ?? false
+            let cursorInField = isOnSite && typesText && SiteReader.cursorIsInTextField(bundleID: bundleID)
+            DispatchQueue.main.async {
+                guard let self, self.menuMayProceed(shown: shown) else { return }
+                self.menuBusy = false
+                guard isOnSite else {
+                    // Die Webseite ist nicht mehr offen: nichts schicken, die Seite nachführen.
+                    self.updateSite(host)
+                    return
+                }
+                if cursorInField {
+                    let name = appDisplayName(bundleID: bundleID) ?? bundleID
+                    return self.failKeys(slot: slot, reason: texts.cursorInTextField(name))
+                }
+                self.performChecked(action, slot: slot, activated: activated)
+            }
+        }
+    }
+
+    // MARK: Aktuelle Webseite
+
+    /// Schaltet das regelmäßige Nachfragen an oder ab: Es läuft nur, solange eine Seite offen
+    /// ist, die Kacheln mit Webseite hat.
+    private func refreshSiteWatch() {
+        let needsWatch: Bool
+        if let open = pages.openTile(in: config.tiles) {
+            needsWatch = PageView.hasSiteTiles(config.tiles[open].shortcuts)
+        } else {
+            needsWatch = false
+        }
+        guard needsWatch else {
+            siteTimer?.invalidate()
+            siteTimer = nil
+            if let siteObserver { NSWorkspace.shared.notificationCenter.removeObserver(siteObserver) }
+            siteObserver = nil
+            currentSite = nil
+            return
+        }
+        if siteTimer == nil {
+            siteTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.readSite() }
+            // Kommt ein Programm nach vorn, hat sich vielleicht gerade die Webseite geändert.
+            siteObserver = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+            ) { [weak self] _ in self?.readSite() }
+        }
+        readSite()
+    }
+
+    /// Fragt die aktuelle Webseite im Hintergrund ab; nie zwei Abfragen zugleich.
+    private func readSite() {
+        guard !siteReadRunning, mayWatchSite?() != false, let open = pages.openTile(in: config.tiles),
+              case .app(let bundleID) = config.tiles[open].action else { return }
+        siteReadRunning = true
+        let shown = pages
+        menuQueue.async { [weak self] in
+            let host = SiteReader.currentHost(bundleID: bundleID)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.siteReadRunning = false
+                // Seite inzwischen gewechselt oder etwas verworfen: Der nächste Takt fragt neu.
+                guard self.pages == shown else { return }
+                self.updateSite(host)
+            }
+        }
+    }
+
+    /// Merkt sich die aktuelle Webseite. Neu gezeichnet wird nur, wenn dadurch andere Kacheln
+    /// zu sehen sind; dann gilt auch nichts mehr, was auf der Seite noch unterwegs war.
+    private func updateSite(_ host: String?) {
+        guard let open = pages.openTile(in: config.tiles) else {
+            currentSite = nil
+            return
+        }
+        let shortcuts = config.tiles[open].shortcuts
+        let changesView = PageView.visible(shortcuts, onSite: host) != PageView.visible(shortcuts, onSite: currentSite)
+        currentSite = host
+        if changesView {
+            cancelPendingKeys()
+            onPageChange?()
+        }
+    }
+
+    /// Tasten schicken oder Menübefehl auslösen.
+    private func performChecked(_ action: TileAction, slot: Int, activated: Bool) {
         switch action {
         case .keys(let combo):
             sendKeys(combo, slot: slot)
@@ -286,7 +410,7 @@ final class ControlRunner {
             failKeys(slot: expired.token, reason: texts.appNotInFront(name))
         }
         if let action = result.send, let slot = waitingSlot {
-            performPageAction(action, slot: slot, activated: result.activated)
+            performPageAction(action, slot: slot, activated: result.activated, site: waitingSite)
         }
         if !gate.isWaiting { waitingSlot = nil }
     }

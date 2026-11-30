@@ -25,6 +25,11 @@ enum MenuReader {
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), timeout)
     }()
 
+    /// Setzt die Frist für alle Anfragen dieses Programms an andere; mehrfach rufen schadet nicht.
+    static func ensureTimeout() {
+        _ = setTimeoutOnce
+    }
+
     /// `nil`, wenn es das Attribut nicht gibt. Wirft, wenn das Programm nicht antwortet.
     private static func attribute(_ element: AXUIElement, _ name: String) throws -> AnyObject? {
         var value: AnyObject?

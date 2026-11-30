@@ -50,6 +50,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.refreshReorder()
         }
         pointer.controlRunner.isLocked = { [weak self] in self?.sessionLock.isLocked() ?? true }
+        // Die aktuelle Webseite wird nur nachgefragt, solange die Steuerung am Tap zu sehen ist.
+        pointer.controlRunner.mayWatchSite = { [weak self] in
+            guard let self else { return false }
+            return self.controller.isEnabled && self.reader.isConnected && !self.controller.isLocked
+                && self.controller.effectiveMode == .keys && self.pointer.tapDisplayBounds != nil
+        }
         pointer.controlRunner.onPageChange = { [weak self] in
             self?.surface.reloadTiles()
             self?.refreshReorder()

@@ -132,4 +132,11 @@ import Testing
             #expect(english == expectedEnglish)
         }
     }
+
+    @Test func siteTileTexts() {
+        let g = Texts(language: .german)
+        let e = Texts(language: .english)
+        #expect(g.cursorInTextField("Chrome") == "Der Cursor steht in einem Eingabefeld von „Chrome“.")
+        #expect(e.cursorInTextField("Chrome") == "The cursor is in a text field of \"Chrome\".")
+    }
 }

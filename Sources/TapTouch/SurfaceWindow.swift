@@ -162,7 +162,7 @@ final class SurfaceWindowController {
     func reloadTiles() {
         let tiles = runner.config.tiles
         let pages = runner.pages
-        let slots = pages.slotCount(in: tiles)
+        let slots = runner.slotCount
         controller.setControlTileCount(slots)
         // Nach jedem Speichern meldet auch die Datei-Überwachung noch einmal: Ohne Änderung
         // nichts neu aufbauen, sonst würden alle Kacheln neu gezeichnet.
@@ -192,8 +192,12 @@ final class SurfaceWindowController {
             // Seite eines Programms: Zurück, dann seine Kürzel in der Reihenfolge der Datei.
             let back = TileDisplay(id: "zurück|\(bundleID)", title: displayTitle(tiles[open]), icon: nil,
                                    symbol: "chevron.backward")
-            model.tiles = [back] + tiles[open].shortcuts.enumerated().map { index, tile in
-                TileDisplay(id: "kürzel|\(bundleID)|\(index)", title: displayTitle(tile), icon: nil,
+            // Nur was auf der aktuellen Webseite zu sehen ist. Die Kennung hängt an der Stelle in
+            // der Datei, damit Kacheln beim Ein- und Ausblenden nicht ihre Identität tauschen.
+            let shortcuts = tiles[open].shortcuts
+            model.tiles = [back] + runner.visibleShortcutIndices.filter { shortcuts.indices.contains($0) }.map { index in
+                let tile = shortcuts[index]
+                return TileDisplay(id: "kürzel|\(bundleID)|\(index)", title: displayTitle(tile), icon: nil,
                             symbol: tile.symbol ?? defaultPageSymbol(for: tile), badge: tile.site.flatMap(icons.image(for:)))
             }
         } else {

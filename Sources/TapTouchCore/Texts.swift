@@ -323,4 +323,9 @@ extension Texts {
     public var save: String { pick("Sichern", "Save") }
     public var cancel: String { pick("Abbrechen", "Cancel") }
     public var removeOtherName: String { pick("Namen entfernen", "Remove name") }
+
+    // Seiten-Kacheln
+    public func cursorInTextField(_ name: String) -> String {
+        pick("Der Cursor steht in einem Eingabefeld von „\(name)“.", "The cursor is in a text field of \"\(name)\".")
+    }
 }
