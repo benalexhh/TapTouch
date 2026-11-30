@@ -37,18 +37,22 @@ public struct ControlPages: Equatable, Sendable {
     }
 
     /// So viele Plätze zeigt das Raster gerade.
-    public func slotCount(in tiles: [ControlTile]) -> Int {
+    /// `site`: die Webseite, die im Programm der Seite gerade offen ist.
+    public func slotCount(in tiles: [ControlTile], site: String? = nil) -> Int {
         guard let open = openTile(in: tiles) else { return tiles.count }
-        return 1 + tiles[open].shortcuts.count
+        return 1 + PageView.visible(tiles[open].shortcuts, onSite: site).count
     }
 
     /// `nil` für einen Platz, auf dem nichts liegt.
-    public func tap(slot: Int, in tiles: [ControlTile]) -> PageTap? {
+    /// `index` in `.shortcut` ist die Stelle in der Liste der Datei, nicht der Platz im Raster.
+    public func tap(slot: Int, in tiles: [ControlTile], site: String? = nil) -> PageTap? {
         if let open = openTile(in: tiles) {
             guard slot != 0 else { return .back }
             let shortcuts = tiles[open].shortcuts
-            guard shortcuts.indices.contains(slot - 1), case .app(let bundleID) = tiles[open].action else { return nil }
-            return .shortcut(bundleID: bundleID, index: slot - 1, action: shortcuts[slot - 1].action)
+            let visible = PageView.visible(shortcuts, onSite: site)
+            guard visible.indices.contains(slot - 1), case .app(let bundleID) = tiles[open].action else { return nil }
+            let index = visible[slot - 1]
+            return .shortcut(bundleID: bundleID, index: index, action: shortcuts[index].action)
         }
         guard tiles.indices.contains(slot) else { return nil }
         if tiles[slot].hasPage, case .app(let bundleID) = tiles[slot].action {

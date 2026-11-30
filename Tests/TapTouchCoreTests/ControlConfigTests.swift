@@ -278,16 +278,53 @@ import Testing
         #expect(config?.tiles[0].shortcuts.map(\.site) == ["youtube.com", nil])
     }
 
-    @Test func unreadableSiteIsAProblemButTheKeyCombinationStays() {
-        let list = "[ { \"wert\": \"j\", \"seite\": \"obsidian://x\" }, { \"wert\": \"l\", \"seite\": 5 } ]"
+    /// Ohne lesbare Webseite wäre die Kachel überall zu sehen und schickte überall ihre Tasten.
+    @Test func keyCombinationWithAnUnreadableSiteIsDropped() {
+        let list = "[ { \"wert\": \"j\", \"seite\": \"obsidian://x\" }, { \"wert\": \"l\", \"seite\": 5 }, { \"wert\": \"f\" } ]"
         let german = parse(file([chrome(list)])).config
-        #expect(german?.tiles[0].shortcuts.count == 2)
-        #expect(german?.tiles[0].shortcuts.map(\.site) == [nil, nil])
+        #expect(german?.tiles[0].shortcuts.count == 1)
         #expect(german?.problems == ["Kachel 1, Kürzel 1: Seite „obsidian://x“ ist nicht lesbar.",
                                      "Kachel 1, Kürzel 2: „seite“ ist kein Text."])
         #expect(english(file([chrome(list)])).config?.problems
             == ["Tile 1, key combination 1: Site \"obsidian://x\" cannot be read.",
                 "Tile 1, key combination 2: \"seite\" is not text."])
+    }
+
+    func combos(_ count: Int, site: String? = nil) -> [String] {
+        (0..<count).map { _ in site.map { "{ \"wert\": \"j\", \"seite\": \"\($0)\" }" } ?? combo("j") }
+    }
+
+    @Test func fourteenTilesAreCountedPerSite() {
+        let list = "[" + (combos(4) + combos(10, site: "a.com") + combos(10, site: "b.com")).joined(separator: ",") + "]"
+        let config = parse(file([chrome(list)])).config
+        #expect(config?.problems == [])
+        #expect(config?.tiles[0].shortcuts.count == 24)
+    }
+
+    @Test func tooManyTilesForOneSiteAreCutAndNamed() {
+        let list = "[" + (combos(4) + combos(11, site: "a.com") + combos(3, site: "b.com")).joined(separator: ",") + "]"
+        let german = parse(file([safari, chrome(list)])).config
+        #expect(german?.tiles[1].shortcuts.count == 17)
+        #expect(german?.tiles[1].shortcuts.filter { $0.site == "a.com" }.count == 10)
+        #expect(german?.problems == ["Kachel 2: Mehr als 14 Kürzel für „a.com“: nur die ersten werden gezeigt."])
+        #expect(english(file([safari, chrome(list)])).config?.problems
+            == ["Tile 2: More than 14 key combinations for \"a.com\": only the first are shown."])
+    }
+
+    @Test func nestedSitesAreCountedTogether() {
+        let list = "[" + (combos(4) + combos(6, site: "youtube.com") + combos(6, site: "music.youtube.com")).joined(separator: ",") + "]"
+        let config = parse(file([chrome(list)])).config
+        #expect(config?.tiles[0].shortcuts.filter { $0.site == "youtube.com" }.count == 6)
+        #expect(config?.tiles[0].shortcuts.filter { $0.site == "music.youtube.com" }.count == 4)
+        #expect(config?.problems == ["Kachel 1: Mehr als 14 Kürzel für „music.youtube.com“: nur die ersten werden gezeigt."])
+    }
+
+    @Test func tooManyGeneralTilesAreCutAsBefore() {
+        let list = "[" + (combos(16) + combos(2, site: "a.com")).joined(separator: ",") + "]"
+        let config = parse(file([chrome(list)])).config
+        #expect(config?.tiles[0].shortcuts.filter { $0.site == nil }.count == 14)
+        #expect(config?.problems.first == "Kachel 1: Mehr als 14 Kürzel: nur die ersten 14 werden gezeigt.")
+        #expect(config?.tiles[0].shortcuts.filter { $0.site == "a.com" }.isEmpty == true)
     }
 
     @Test func siteOnAMainPageTileIsIgnored() {

@@ -97,6 +97,10 @@ extension Texts {
         pick("„auch“ muss eine Liste von Namen sein.", "\"auch\" must be a list of names.")
     }
     var fallbackNotText: String { pick("„tasten“ ist kein Text.", "\"tasten\" is not text.") }
+    func tooManyShortcutsForSite(_ site: String, limit: Int) -> String {
+        pick("Mehr als \(limit) Kürzel für „\(site)“: nur die ersten werden gezeigt.",
+             "More than \(limit) key combinations for \"\(site)\": only the first are shown.")
+    }
     var shortcutsNotAList: String { pick("„kacheln“ ist keine Liste.", "\"kacheln\" is not a list.") }
     var shortcutsOnlyForApps: String {
         pick("„kacheln“ gibt es nur bei Programmen.", "\"kacheln\" is only possible for apps.")

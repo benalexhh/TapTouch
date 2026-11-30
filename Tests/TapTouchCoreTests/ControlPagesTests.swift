@@ -138,4 +138,31 @@ import Testing
         #expect(!closed)
         #expect(pages == before)
     }
+
+    // MARK: Seiten-Kacheln
+
+    @Test func slotsFollowWhatIsVisibleOnTheCurrentSite() {
+        func key(_ k: String, _ site: String? = nil) -> ControlTile {
+            ControlTile(title: nil, symbol: nil, action: .keys(KeyCombo(modifiers: [], key: k)), site: site)
+        }
+        let page = [ControlTile(title: nil, symbol: nil, action: .app(bundleID: "com.google.Chrome"),
+                                shortcuts: [key("a"), key("j", "youtube.com"), key("b"), key("m", "google.com")])]
+        var pages = ControlPages()
+        pages.open(bundleID: "com.google.Chrome")
+        func action(_ k: String) -> TileAction { .keys(KeyCombo(modifiers: [], key: k)) }
+
+        #expect(pages.slotCount(in: page) == 3)
+        #expect(pages.slotCount(in: page, site: nil) == 3)
+        #expect(pages.tap(slot: 2, in: page) == .shortcut(bundleID: "com.google.Chrome", index: 2, action: action("b")))
+        #expect(pages.tap(slot: 3, in: page) == nil)
+
+        #expect(pages.slotCount(in: page, site: "youtube.com") == 4)
+        #expect(pages.tap(slot: 0, in: page, site: "youtube.com") == .back)
+        #expect(pages.tap(slot: 1, in: page, site: "youtube.com") == .shortcut(bundleID: "com.google.Chrome", index: 0, action: action("a")))
+        #expect(pages.tap(slot: 2, in: page, site: "youtube.com") == .shortcut(bundleID: "com.google.Chrome", index: 2, action: action("b")))
+        #expect(pages.tap(slot: 3, in: page, site: "youtube.com") == .shortcut(bundleID: "com.google.Chrome", index: 1, action: action("j")))
+        #expect(pages.tap(slot: 4, in: page, site: "youtube.com") == nil)
+        #expect(pages.tap(slot: 3, in: page, site: "google.com") == .shortcut(bundleID: "com.google.Chrome", index: 3, action: action("m")))
+        #expect(pages.tap(slot: 3, in: page, site: "apple.com") == nil)
+    }
 }

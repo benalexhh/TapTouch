@@ -202,7 +202,9 @@ public struct ControlConfig: Equatable, Sendable {
                         reason = texts.siteNotText
                     }
                     if let reason {
+                        // Ohne lesbare Webseite wäre die Kachel überall zu sehen: Sie entfällt.
                         problems.append(texts.shortcutProblem(tile: number, number: index + 1, reason: reason))
+                        continue
                     }
                 }
                 result.append(ControlTile(title: shortcut.title, symbol: shortcut.symbol, action: shortcut.action,
@@ -211,12 +213,17 @@ public struct ControlConfig: Equatable, Sendable {
                 problems.append(texts.shortcutProblem(tile: number, number: index + 1, reason: reason.text))
             }
         }
-        if result.count > ControlLayout.maxPageShortcuts {
-            result = Array(result.prefix(ControlLayout.maxPageShortcuts))
+        // Nie mehr als 14 zugleich sichtbar: die allgemeinen, und je Webseite die allgemeinen samt ihren.
+        let limited = PageView.limited(result)
+        if limited.generalCut {
             problems.append(texts.tileProblem(number: number,
                                               reason: texts.tooManyShortcuts(limit: ControlLayout.maxPageShortcuts)))
         }
-        return (result, problems)
+        for site in limited.overfullSites {
+            problems.append(texts.tileProblem(
+                number: number, reason: texts.tooManyShortcutsForSite(site, limit: ControlLayout.maxPageShortcuts)))
+        }
+        return (limited.kept, problems)
     }
 
     /// Ein Menübefehl: „wert“ ist die Liste der Namen, „auch“ und „tasten“ sind freiwillig.
