@@ -9,9 +9,20 @@ enum SiteReader {
     private static let addressFieldIdentifier = "WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD"
     private static let textRoles: Set<String> = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"]
 
-    private static func attribute(_ element: AXUIElement, _ name: String) -> AnyObject? {
+    private struct NoAnswer: Error {}
+
+    /// Die ganze Abfrage darf höchstens so lange dauern, nicht nur jede einzelne Anfrage.
+    private static let totalTime: TimeInterval = 1
+
+    /// `nil`, wenn es das Attribut nicht gibt. Wirft, wenn das Programm nicht antwortet: Dann
+    /// wird nicht weitergefragt.
+    private static func attribute(_ element: AXUIElement, _ name: String) throws -> AnyObject? {
         var value: AnyObject?
-        return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
+        switch AXUIElementCopyAttributeValue(element, name as CFString, &value) {
+        case .success: return value
+        case .cannotComplete, .invalidUIElement: throw NoAnswer()
+        default: return nil
+        }
     }
 
     private static func element(_ value: AnyObject?) -> AXUIElement? {
@@ -30,24 +41,32 @@ enum SiteReader {
     }
 
     /// Der Rechnername des aktiven Tabs im vordersten Fenster, klein und ohne `www.`; `nil`,
-    /// wenn sich keine Adresse lesen lässt.
+    /// wenn sich keine Adresse lesen lässt oder das Programm nicht antwortet.
     static func currentHost(bundleID: String) -> String? {
+        (try? readHost(bundleID: bundleID)) ?? nil
+    }
+
+    private static func readHost(bundleID: String) throws -> String? {
         guard let app = application(bundleID),
-              let window = element(attribute(app, kAXFocusedWindowAttribute))
+              let window = try element(attribute(app, kAXFocusedWindowAttribute))
                 ?? element(attribute(app, kAXMainWindowAttribute)) else { return nil }
-        if let document = attribute(window, kAXDocumentAttribute) as? String, let host = SiteIcon.host(from: document) {
-            return host
+        if let document = try attribute(window, kAXDocumentAttribute) as? String {
+            return SiteIcon.host(from: document)
         }
-        // Safari: der Wert des Adressfelds, ein paar Ebenen unter dem Fenster.
+        // Nur Safari nennt die Adresse statt am Fenster in seinem Adressfeld, ein paar Ebenen tiefer.
+        guard BrowserAddress.usesAddressField(bundleID: bundleID) else { return nil }
+        let deadline = Date().addingTimeInterval(totalTime)
         var queue: [(element: AXUIElement, depth: Int)] = [(window, 0)]
         var seen = 0
-        while !queue.isEmpty, seen < 150 {
+        while !queue.isEmpty, seen < 150, Date() < deadline {
             let (current, depth) = queue.removeFirst()
             seen += 1
-            if attribute(current, kAXIdentifierAttribute) as? String == addressFieldIdentifier {
-                return (attribute(current, kAXValueAttribute) as? String).flatMap(SiteIcon.host(from:))
+            if try attribute(current, kAXIdentifierAttribute) as? String == addressFieldIdentifier {
+                let hasCursor = try attribute(current, kAXFocusedAttribute) as? Bool ?? false
+                return BrowserAddress.host(fieldValue: try attribute(current, kAXValueAttribute) as? String,
+                                           fieldHasCursor: hasCursor)
             }
-            guard depth < 5, let children = attribute(current, kAXChildrenAttribute) as? [AnyObject] else { continue }
+            guard depth < 5, let children = try attribute(current, kAXChildrenAttribute) as? [AnyObject] else { continue }
             queue.append(contentsOf: children.compactMap { element($0) }.map { ($0, depth + 1) })
         }
         return nil
@@ -57,8 +76,8 @@ enum SiteReader {
     /// Felder auf der Webseite meldet der Browser nicht.
     static func cursorIsInTextField(bundleID: String) -> Bool {
         guard let app = application(bundleID),
-              let focused = element(attribute(app, kAXFocusedUIElementAttribute)),
-              let role = attribute(focused, kAXRoleAttribute) as? String else { return false }
+              let focused = element(try? attribute(app, kAXFocusedUIElementAttribute)),
+              let role = (try? attribute(focused, kAXRoleAttribute)) as? String else { return false }
         return textRoles.contains(role)
     }
 }

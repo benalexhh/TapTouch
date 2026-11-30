@@ -261,6 +261,9 @@ Beim Tippen prüft die Kachel noch einmal frisch. Ist die Webseite nicht
 mehr offen, schickt sie nichts. Steht der Cursor in der Adressleiste,
 schickt ein Kürzel ohne ⌘ oder ⌃ nichts und die Kachel blinkt rot.
 
+Ist `seite` kein lesbarer Rechnername, fehlt die Kachel ganz und das
+Problem steht im Menü; sonst wäre sie überall zu sehen.
+
 Das geht mit Chrome und Safari. In anderen Programmen bleiben Kacheln mit
 `seite` verborgen. Grenze: Steht der Cursor in einem Eingabefeld der
 Webseite selbst (etwa dem Suchfeld von YouTube), erkennt TapTouch das
