@@ -95,10 +95,12 @@ public struct ControlDocument {
     /// Legt einen Menübefehl als Kachel auf die Seite des Programms. `false`, wenn die Kachel
     /// kein Programm ist, die Seite voll ist oder der Befehl dort schon liegt.
     @discardableResult
-    public mutating func addMenuCommand(_ path: MenuPath, title: String?, symbol: String?, toTile tile: Int) -> Bool {
+    /// `site`: der Rechnername der Webseite, auf der die Kachel zu sehen sein soll; `nil` für immer.
+    public mutating func addMenuCommand(_ path: MenuPath, title: String?, symbol: String?, site: String? = nil,
+                                        toTile tile: Int) -> Bool {
         guard tiles.indices.contains(tile) else { return false }
         let existing = tiles[tile].shortcuts
-        guard existing.count < ControlLayout.maxPageShortcuts else { return false }
+        guard PageView.canAdd(site: site, to: existing) else { return false }
         let isThere = existing.contains { shortcut in
             if case .menu(let other) = shortcut.action { return MenuCommand.isSame(other, path) }
             return false
@@ -109,6 +111,7 @@ public struct ControlDocument {
         if let symbol = Self.cleaned(symbol) { entry["symbol"] = symbol }
         if let fallback = path.fallback { entry["tasten"] = fallback.fileText }
         if !path.alternates.isEmpty { entry["auch"] = path.alternates }
+        if let site = Self.cleaned(site) { entry["seite"] = site }
         return editPage(ofTile: tile) { list in
             list.append(entry)
             return true
@@ -161,6 +164,19 @@ public struct ControlDocument {
         return editPage(ofTile: tile) { list in
             guard list.indices.contains(index) else { return false }
             list[index]["auch"] = kept.isEmpty ? nil : kept
+            return true
+        }
+    }
+
+    /// Setzt die Webseite einer Kachel der Seite; `nil` entfernt sie. `false`, wenn sich nichts
+    /// ändert oder die Seite dadurch überfüllt würde.
+    @discardableResult
+    public mutating func setSite(_ site: String?, at index: Int, ofTile tile: Int) -> Bool {
+        guard tiles.indices.contains(tile), tiles[tile].shortcuts.indices.contains(index),
+              tiles[tile].shortcuts[index].site != Self.cleaned(site) else { return false }
+        return editPage(ofTile: tile) { list in
+            guard list.indices.contains(index) else { return false }
+            list[index]["seite"] = Self.cleaned(site)
             return true
         }
     }

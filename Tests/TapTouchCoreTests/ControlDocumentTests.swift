@@ -331,4 +331,68 @@ import Testing
         #expect(!d.holds(chromeTile, atTile: 0))
         #expect(d.holds(shortcut, at: 0, ofTile: 0))
     }
+
+    // MARK: Webseite einer Kachel
+
+    func command(_ number: Int) -> MenuPath { MenuPath(names: ["Menü", "Befehl \(number)"]) }
+
+    @Test func menuCommandCanBeAddedForAWebSite() {
+        var d = document(file([bare]))!
+        let added = d.addMenuCommand(mute, title: nil, symbol: nil, site: "youtube.com", toTile: 0)
+        #expect(added)
+        #expect(text(d).contains("{ \"aktion\": \"menü\", \"wert\": [\"Tab\", \"Website stummschalten\"], \"seite\": \"youtube.com\" }"))
+        #expect(d.tiles[0].shortcuts[0].site == "youtube.com")
+        check(d)
+    }
+
+    @Test func roomForNewTilesIsCountedPerSite() {
+        var d = document(file([bare]))!
+        for index in 0..<4 { d.addMenuCommand(command(index), title: nil, symbol: nil, toTile: 0) }
+        for index in 4..<14 { d.addMenuCommand(command(index), title: nil, symbol: nil, site: "a.com", toTile: 0) }
+        #expect(d.tiles[0].shortcuts.count == 14)
+        let before = text(d)
+        let moreForA = d.addMenuCommand(command(20), title: nil, symbol: nil, site: "a.com", toTile: 0)
+        let moreGeneral = d.addMenuCommand(command(21), title: nil, symbol: nil, toTile: 0)
+        #expect(!moreForA && !moreGeneral)
+        #expect(text(d) == before)
+        let forB = d.addMenuCommand(command(22), title: nil, symbol: nil, site: "b.com", toTile: 0)
+        #expect(forB)
+        #expect(d.tiles[0].shortcuts.count == 15)
+        check(d)
+    }
+
+    @Test func settingChangingAndRemovingASite() {
+        var d = document(file([handwritten]))!
+        d.addMenuCommand(mute, title: nil, symbol: nil, toTile: 0)
+        let set = d.setSite("netflix.com", at: 1, ofTile: 0)
+        #expect(set)
+        #expect(d.tiles[0].shortcuts[1].site == "netflix.com")
+        let same = d.setSite("netflix.com", at: 1, ofTile: 0)
+        #expect(!same)
+        d.setSite("youtube.com", at: 1, ofTile: 0)
+        #expect(text(d).contains("\"wert\": [\"Tab\", \"Website stummschalten\"], \"seite\": \"youtube.com\" }"))
+        d.setSite(nil, at: 1, ofTile: 0)
+        #expect(d.tiles[0].shortcuts[1].site == nil)
+        #expect(text(d).contains("{ \"aktion\": \"menü\", \"wert\": [\"Tab\", \"Website stummschalten\"] }"))
+        // Der von Hand geschriebene Eintrag bleibt, wie er war.
+        #expect(text(d).contains("{ \"titel\": \"Zurück\", \"wert\": \"⌘+J\", \"seite\": \"YouTube.com\", \"notiz\": 1 }"))
+        let outside = d.setSite("a.com", at: 9, ofTile: 0)
+        #expect(!outside)
+        check(d)
+    }
+
+    @Test func movingATileToAFullSiteIsRefused() {
+        var d = document(file([bare]))!
+        for index in 0..<4 { d.addMenuCommand(command(index), title: nil, symbol: nil, toTile: 0) }
+        for index in 4..<14 { d.addMenuCommand(command(index), title: nil, symbol: nil, site: "a.com", toTile: 0) }
+        d.addMenuCommand(command(30), title: nil, symbol: nil, site: "b.com", toTile: 0)
+        let before = text(d)
+        let toFullSite = d.setSite("a.com", at: 14, ofTile: 0)
+        let toGeneral = d.setSite(nil, at: 14, ofTile: 0)
+        #expect(!toFullSite && !toGeneral)
+        #expect(text(d) == before)
+        let toOtherSite = d.setSite("c.com", at: 14, ofTile: 0)
+        #expect(toOtherSite)
+        check(d)
+    }
 }
