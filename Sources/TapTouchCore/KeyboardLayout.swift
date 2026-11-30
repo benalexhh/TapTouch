@@ -95,7 +95,7 @@ public struct KeyboardLayout: Sendable {
             (59, .modifier(.control), "ctrl", 1.25),
             (58, .modifier(.option), "⌥", 1.25),
             (55, .modifier(.command), "⌘", 1.5),
-            (49, .function, "", 6),
+            (49, .function, "", 5.75),
             (54, .modifier(.command), "⌘", 1.5),
             (61, .modifier(.option), "⌥", 1.25),
             (123, .function, "←", 1),

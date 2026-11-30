@@ -74,4 +74,13 @@ import Testing
     @Test func trayStaysAboveTheBar() {
         #expect(layout.trayFrame.maxY < 1 - SurfaceLayout.barHeight)
     }
+
+    @Test func arrowKeysAreAsWideAsLetterKeys() {
+        let layout = KeyboardLayout.standard
+        func width(_ code: UInt16) -> Double { Double(layout.keys.first { $0.keyCode == code }!.frame.width) }
+        let letter = width(0)
+        for arrow: UInt16 in [123, 124, 125, 126] {
+            #expect(abs(width(arrow) - letter) < 1e-9, "\(arrow)")
+        }
+    }
 }
