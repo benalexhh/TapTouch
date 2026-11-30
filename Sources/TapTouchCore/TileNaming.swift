@@ -16,6 +16,8 @@ public enum TileNaming {
             return name
         case .address(let address):
             return webHost(of: address) ?? address
+        case .menu(let path):
+            return path.names.last ?? ""
         }
     }
 

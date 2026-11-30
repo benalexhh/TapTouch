@@ -90,12 +90,12 @@ final class ControlRunner {
             cancelPendingKeys()
             pages.close()
             onPageChange?()
-        case .shortcut(let bundleID, _, let combo):
+        case .shortcut(let bundleID, _, let action):
             let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-            switch gate.request(combo, for: bundleID, token: slot, frontmost: frontmost,
+            switch gate.request(action, for: bundleID, token: slot, frontmost: frontmost,
                                 time: ProcessInfo.processInfo.systemUptime, isLocked: isLocked?() ?? false) {
-            case .send(let combo):
-                sendKeys(combo, slot: slot)
+            case .send(let action):
+                performPageAction(action, slot: slot, activated: false)
             case .activate:
                 bringForward(bundleID, slot: slot)
             case .ignore:
@@ -118,6 +118,20 @@ final class ControlRunner {
         guard let open = pages.openTile(in: config.tiles) else { return "" }
         let shortcuts = config.tiles[open].shortcuts
         return shortcuts.indices.contains(slot - 1) ? displayTitle(shortcuts[slot - 1]) : displayTitle(config.tiles[open])
+    }
+
+    /// Das Programm ist vorn: Tasten schicken oder Menübefehl auslösen.
+    /// `activated`: Es musste dafür erst nach vorn geholt werden.
+    private func performPageAction(_ action: TileAction, slot: Int, activated: Bool) {
+        switch action {
+        case .keys(let combo):
+            sendKeys(combo, slot: slot)
+        case .menu(let path):
+            // Vorläufig, bis das Auslösen über das Menü gebaut ist.
+            if let fallback = path.fallback { sendKeys(fallback, slot: slot) }
+        case .app, .shortcut, .address:
+            break
+        }
     }
 
     private func sendKeys(_ combo: KeyCombo, slot: Int) {
@@ -156,7 +170,9 @@ final class ControlRunner {
             let name = appDisplayName(bundleID: expired.bundleID) ?? expired.bundleID
             failKeys(slot: expired.token, reason: texts.appNotInFront(name))
         }
-        if let combo = result.send, let slot = waitingSlot { sendKeys(combo, slot: slot) }
+        if let action = result.send, let slot = waitingSlot {
+            performPageAction(action, slot: slot, activated: result.activated)
+        }
         if !gate.isWaiting { waitingSlot = nil }
     }
 
@@ -205,6 +221,10 @@ final class ControlRunner {
             }
             KeySender.post(.down(keyCode: keyCode, modifiers: combo.modifiers, isRepeat: false))
             KeySender.post(.up(keyCode: keyCode, modifiers: combo.modifiers))
+            completion(nil)
+
+        case .menu:
+            // Menübefehle gibt es nur auf Programm-Seiten; sie laufen über `performPageAction`.
             completion(nil)
 
         case .address(let text):

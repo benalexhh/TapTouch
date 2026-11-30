@@ -2,8 +2,8 @@ import Testing
 @testable import TapTouchCore
 
 @Suite struct AppKeyGateTests {
-    let j = KeyCombo(modifiers: [], key: "j")
-    let l = KeyCombo(modifiers: [], key: "l")
+    let j = TileAction.keys(KeyCombo(modifiers: [], key: "j"))
+    let l = TileAction.keys(KeyCombo(modifiers: [], key: "l"))
     let chrome = "com.google.Chrome"
 
     @Test func sendsAtOnceWhenTheAppIsInFront() {
@@ -103,5 +103,22 @@ import Testing
         let decision = gate.request(j, for: chrome, token: 1, frontmost: chrome, time: 0, isLocked: true)
         #expect(decision == .ignore)
         #expect(!gate.isWaiting)
+    }
+
+    @Test func reportsWhetherTheActionHadToWait() {
+        var gate = AppKeyGate()
+        _ = gate.request(j, for: chrome, token: 1, frontmost: nil, time: 0)
+        let arrived = gate.update(frontmost: chrome, time: 1)
+        #expect(arrived.send == j)
+        #expect(arrived.activated)
+        let idle = gate.update(frontmost: chrome, time: 2)
+        #expect(!idle.activated)
+    }
+
+    @Test func menuCommandsWaitLikeKeys() {
+        let menu = TileAction.menu(MenuPath(names: ["Tab", "x"]))
+        var gate = AppKeyGate()
+        let decision = gate.request(menu, for: chrome, token: 1, frontmost: chrome, time: 0)
+        #expect(decision == .send(menu))
     }
 }

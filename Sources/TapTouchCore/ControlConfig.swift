@@ -21,6 +21,12 @@ public struct KeyCombo: Equatable, Sendable {
     private static let namedKeys: Set<String> = Set(
         ["space", "return", "tab", "esc", "delete", "up", "down", "left", "right"] + (1...12).map { "f\($0)" })
 
+    /// Das Kürzel in der Schreibweise der Einstellungsdatei, z. B. `ctrl+cmd+q`.
+    public var fileText: String {
+        let order: [(KeyModifier, String)] = [(.control, "ctrl"), (.option, "alt"), (.shift, "shift"), (.command, "cmd")]
+        return (order.filter { modifiers.contains($0.0) }.map(\.1) + [key]).joined(separator: "+")
+    }
+
     /// Teile mit `+` getrennt; Leerzeichen und Groß/Kleinschreibung sind egal. `nil`, wenn nicht lesbar.
     public init?(parsing text: String) {
         let parts = text.split(separator: "+", omittingEmptySubsequences: false)
@@ -42,11 +48,31 @@ public struct KeyCombo: Equatable, Sendable {
     }
 }
 
+/// Ein Befehl aus der Menüleiste eines Programms.
+public struct MenuPath: Equatable, Sendable {
+    /// Menü und Befehl, bei einem Untermenü Menü, Untermenü und Befehl; genau so, wie das
+    /// Programm sie zeigt.
+    public let names: [String]
+    /// Weitere Namen, unter denen der Befehl im selben Menü stehen kann (er heißt je nach
+    /// Zustand anders).
+    public let alternates: [String]
+    /// Das Tastenkürzel des Befehls: Ersatz, wenn er im Menü nicht mehr zu finden ist.
+    public let fallback: KeyCombo?
+
+    public init(names: [String], alternates: [String] = [], fallback: KeyCombo? = nil) {
+        self.names = names
+        self.alternates = alternates
+        self.fallback = fallback
+    }
+}
+
 public enum TileAction: Equatable, Sendable {
     case app(bundleID: String)
     case keys(KeyCombo)
     case shortcut(name: String)
     case address(String)
+    /// Nur auf der Seite eines Programms.
+    case menu(MenuPath)
 }
 
 public struct ControlTile: Equatable, Sendable {
@@ -193,7 +219,37 @@ public struct ControlConfig: Equatable, Sendable {
         return (result, problems)
     }
 
-    /// `onPage`: ein Eintrag auf der Seite eines Programms. Dort gibt es nur Tastenkürzel, und
+    /// Ein Menübefehl: „wert“ ist die Liste der Namen, „auch“ und „tasten“ sind freiwillig.
+    private static func menuTile(from fields: [String: Any], title: String?, symbol: String?,
+                                 texts: Texts) -> Result<ControlTile, Reason> {
+        func names(_ value: Any?) -> [String]? {
+            guard let list = value as? [Any] else { return nil }
+            let names = list.compactMap { $0 as? String }
+            guard names.count == list.count,
+                  names.allSatisfy({ !$0.trimmingCharacters(in: .whitespaces).isEmpty }) else { return nil }
+            return names
+        }
+        guard let path = names(fields["wert"]), (2...3).contains(path.count) else {
+            return .failure(Reason(text: texts.menuValueNotAList))
+        }
+        var alternates: [String] = []
+        if let raw = fields["auch"] {
+            guard let list = names(raw) else { return .failure(Reason(text: texts.alternatesNotAList)) }
+            alternates = list
+        }
+        var fallback: KeyCombo?
+        if let raw = fields["tasten"] {
+            guard let text = raw as? String else { return .failure(Reason(text: texts.fallbackNotText)) }
+            guard let combo = KeyCombo(parsing: text) else {
+                return .failure(Reason(text: texts.tileKeyComboUnreadable(text)))
+            }
+            fallback = combo
+        }
+        return .success(ControlTile(title: title, symbol: symbol,
+                                    action: .menu(MenuPath(names: path, alternates: alternates, fallback: fallback))))
+    }
+
+    /// `onPage`: ein Eintrag auf der Seite eines Programms. Dort gibt es Tastenkürzel und Menübefehle, und
     /// „aktion“ darf fehlen.
     private static func tile(from entry: Any, texts: Texts, onPage: Bool = false) -> Result<ControlTile, Reason> {
         guard let fields = entry as? [String: Any] else {
@@ -207,10 +263,17 @@ public struct ControlConfig: Equatable, Sendable {
         let kind: String
         if onPage {
             kind = text("aktion") ?? "tasten"
+            if kind == "menü" || kind == "menu" {
+                return menuTile(from: fields, title: text("titel"), symbol: text("symbol"), texts: texts)
+            }
             guard kind == "tasten" else { return .failure(Reason(text: texts.pageActionNotAllowed(kind))) }
         } else {
             guard let given = text("aktion") else { return .failure(Reason(text: texts.tileActionMissing)) }
             kind = given
+        }
+        // Eine unbekannte Aktion zuerst melden: Ihr „wert“ kann jede Form haben.
+        guard ["app", "kurzbefehl", "adresse", "tasten"].contains(kind) else {
+            return .failure(Reason(text: texts.tileActionUnknown(kind)))
         }
         guard let value = text("wert") else { return .failure(Reason(text: texts.tileValueMissing)) }
 

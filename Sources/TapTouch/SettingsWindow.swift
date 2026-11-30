@@ -212,6 +212,7 @@ private struct ControlsTab: View {
         switch tile.action {
         case .app: tile.hasPage ? texts.kindAppWithShortcuts(tile.shortcuts.count) : texts.kindApp
         case .keys: texts.kindKeys
+        case .menu: texts.kindKeys
         case .shortcut: texts.kindShortcut
         case .address: texts.kindAddress
         }

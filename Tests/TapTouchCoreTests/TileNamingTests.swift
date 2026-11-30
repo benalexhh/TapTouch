@@ -80,4 +80,21 @@ import Testing
     func addressShowsTheHostOfWebAddresses(address: String, expected: String) {
         #expect(name(.address(address), english) == expected)
     }
+
+    @Test func menuCommandIsNamedAfterItsCommand() {
+        let action = TileAction.menu(MenuPath(names: ["Datei", "Teilen", "Link per E-Mail versenden"]))
+        #expect(name(action, german) == "Link per E-Mail versenden")
+        #expect(name(action, title: "Mail", english) == "Mail")
+    }
+
+    @Test(arguments: [
+        ("ctrl+cmd+w", "ctrl+cmd+w"), ("shift+alt+cmd+k", "alt+shift+cmd+k"), ("cmd+control+option+shift+k", "ctrl+alt+shift+cmd+k"),
+        ("f5", "f5"), ("cmd+left", "cmd+left"), ("return", "return"), ("shift+tab", "shift+tab"), ("cmd+delete", "cmd+delete"),
+        ("esc", "esc"), ("cmd+ä", "cmd+ä"), ("cmd+,", "cmd+,"), ("alt+leertaste", "alt+space"), ("j", "j"),
+    ])
+    func fileTextOfAKeyCombination(text: String, expected: String) {
+        let combo = KeyCombo(parsing: text)!
+        #expect(combo.fileText == expected)
+        #expect(KeyCombo(parsing: combo.fileText) == combo)
+    }
 }

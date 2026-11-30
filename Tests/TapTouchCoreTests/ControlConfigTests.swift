@@ -220,13 +220,13 @@ import Testing
         let german = parse(file([safari, chrome(list)])).config
         #expect(german?.tiles[1].shortcuts.count == 1)
         #expect(german?.problems == [
-            "Kachel 2, Kürzel 2: Aktion „app“ ist auf einer Programm-Seite nicht möglich, nur „tasten“.",
+            "Kachel 2, Kürzel 2: Aktion „app“ ist auf einer Programm-Seite nicht möglich, nur „tasten“ und „menü“.",
             "Kachel 2, Kürzel 3: Tastenkürzel „cmd+foo“ ist nicht lesbar.",
             "Kachel 2, Kürzel 4: Der Eintrag ist kein Objekt.",
             "Kachel 2, Kürzel 5: „wert“ fehlt oder ist kein Text.",
         ])
         #expect(english(file([safari, chrome(list)])).config?.problems == [
-            "Tile 2, key combination 2: Action \"app\" is not possible on an app page, only \"tasten\".",
+            "Tile 2, key combination 2: Action \"app\" is not possible on an app page, only \"tasten\" and \"menü\".",
             "Tile 2, key combination 3: Key combination \"cmd+foo\" cannot be read.",
             "Tile 2, key combination 4: The entry is not an object.",
             "Tile 2, key combination 5: \"wert\" is missing or not text.",
@@ -294,5 +294,72 @@ import Testing
         let config = parse(file(["{ \"aktion\": \"tasten\", \"wert\": \"f11\", \"seite\": \"youtube.com\" }"])).config
         #expect(config?.problems == [])
         #expect(config?.tiles[0].site == nil)
+    }
+
+    // MARK: Menübefehle
+
+    func menu(_ fields: String) -> String { "{ \"aktion\": \"menü\", \(fields) }" }
+
+    @Test func menuCommandWithTwoAndThreeNames() {
+        let config = parse(file([chrome("""
+            [ { "aktion": "menü", "wert": ["Tab", "Website stummschalten"] },
+              { "titel": "Mail", "symbol": "envelope", "aktion": "menu", "wert": ["Datei", "Teilen", "Link per E-Mail versenden"],
+                "tasten": "cmd+shift+i", "auch": ["Anders", "Noch anders"], "seite": "youtube.com" } ]
+            """)])).config
+        #expect(config?.problems == [])
+        #expect(config?.tiles[0].shortcuts.map(\.action) == [
+            .menu(MenuPath(names: ["Tab", "Website stummschalten"])),
+            .menu(MenuPath(names: ["Datei", "Teilen", "Link per E-Mail versenden"], alternates: ["Anders", "Noch anders"],
+                           fallback: KeyCombo(modifiers: [.command, .shift], key: "i"))),
+        ])
+        #expect(config?.tiles[0].shortcuts[1].title == "Mail")
+        #expect(config?.tiles[0].shortcuts[1].symbol == "envelope")
+        #expect(config?.tiles[0].shortcuts[1].site == "youtube.com")
+    }
+
+    @Test func menuNamesAreKeptExactly() {
+        let names = ["Datei öffnen…", " Rand ", "A > B", "„x“ \\\"y\\\"", "Tab\u{00A0}neu"]
+        for name in names {
+            let json = "[ { \"aktion\": \"menü\", \"wert\": [\"Menü\", \"\(name)\"] } ]"
+            let config = parse(file([chrome(json)])).config
+            let expected = name.replacingOccurrences(of: "\\\"", with: "\"")
+            #expect(config?.tiles[0].shortcuts.first?.action == .menu(MenuPath(names: ["Menü", expected])), "\(name)")
+        }
+    }
+
+    @Test func brokenMenuCommandsInBothLanguages() {
+        let list = """
+            [ { "aktion": "menü", "wert": "Tab" },
+              { "aktion": "menü", "wert": ["Tab"] },
+              { "aktion": "menü", "wert": ["a", "b", "c", "d"] },
+              { "aktion": "menü", "wert": ["Tab", ""] },
+              { "aktion": "menü", "wert": ["Tab", "  "] },
+              { "aktion": "menü", "wert": ["Tab", 5] },
+              { "aktion": "menü" },
+              { "aktion": "menü", "wert": ["Tab", "x"], "auch": "y" },
+              { "aktion": "menü", "wert": ["Tab", "x"], "auch": ["y", 3] },
+              { "aktion": "menü", "wert": ["Tab", "x"], "auch": [""] },
+              { "aktion": "menü", "wert": ["Tab", "x"], "tasten": "cmd+foo" },
+              { "aktion": "menü", "wert": ["Tab", "x"], "tasten": 5 },
+              { "wert": "j" } ]
+            """
+        let german = parse(file([chrome(list)])).config
+        #expect(german?.tiles[0].shortcuts.count == 1)
+        let list2 = "„wert“ muss eine Liste aus zwei oder drei Namen sein."
+        let also = "„auch“ muss eine Liste von Namen sein."
+        #expect(german?.problems == (1...7).map { "Kachel 1, Kürzel \($0): \(list2)" }
+            + (8...10).map { "Kachel 1, Kürzel \($0): \(also)" }
+            + ["Kachel 1, Kürzel 11: Tastenkürzel „cmd+foo“ ist nicht lesbar.",
+               "Kachel 1, Kürzel 12: „tasten“ ist kein Text."])
+        let english = english(file([chrome(list)])).config
+        #expect(english?.problems.first == "Tile 1, key combination 1: \"wert\" must be a list of two or three names.")
+        #expect(english?.problems[7] == "Tile 1, key combination 8: \"auch\" must be a list of names.")
+        #expect(english?.problems.last == "Tile 1, key combination 12: \"tasten\" is not text.")
+    }
+
+    @Test func menuCommandOnTheMainPageIsAnUnknownAction() {
+        let config = parse(file([safari, "{ \"aktion\": \"menü\", \"wert\": [\"Tab\", \"x\"] }"])).config
+        #expect(config?.tiles.count == 1)
+        #expect(config?.problems == ["Kachel 2: Aktion „menü“ ist unbekannt."])
     }
 }

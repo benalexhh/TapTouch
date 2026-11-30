@@ -5,8 +5,8 @@ public enum PageTap: Equatable, Sendable {
     /// Eine Programm-Kachel mit eigener Seite.
     case openPage(tile: Int, bundleID: String)
     case back
-    /// Das Kürzel `index` auf der Seite des Programms.
-    case shortcut(bundleID: String, index: Int, combo: KeyCombo)
+    /// Die Kachel `index` auf der Seite des Programms: ein Tastenkürzel oder ein Menübefehl.
+    case shortcut(bundleID: String, index: Int, action: TileAction)
 }
 
 /// Welche Seite die Steuerung zeigt: die normalen Kacheln oder die Kürzel eines Programms.
@@ -38,9 +38,8 @@ public struct ControlPages: Equatable, Sendable {
         if let open = openTile(in: tiles) {
             guard slot != 0 else { return .back }
             let shortcuts = tiles[open].shortcuts
-            guard shortcuts.indices.contains(slot - 1), case .app(let bundleID) = tiles[open].action,
-                  case .keys(let combo) = shortcuts[slot - 1].action else { return nil }
-            return .shortcut(bundleID: bundleID, index: slot - 1, combo: combo)
+            guard shortcuts.indices.contains(slot - 1), case .app(let bundleID) = tiles[open].action else { return nil }
+            return .shortcut(bundleID: bundleID, index: slot - 1, action: shortcuts[slot - 1].action)
         }
         guard tiles.indices.contains(slot) else { return nil }
         if tiles[slot].hasPage, case .app(let bundleID) = tiles[slot].action {

@@ -1,13 +1,14 @@
 import Foundation
 
-/// Lässt die Tasten einer Kürzel-Kachel nur durch, wenn ihr Programm vorn ist.
+/// Lässt die Aktion einer Kachel auf einer Programm-Seite (Tasten oder Menübefehl) nur durch,
+/// wenn ihr Programm vorn ist.
 ///
 /// Ist es das nicht, wartet genau ein Tastendruck, bis es nach vorn gekommen ist, höchstens
 /// `timeout` Sekunden. Weitere Tipps in dieser Zeit tun nichts.
 public struct AppKeyGate: Sendable {
     public enum Decision: Equatable, Sendable {
         /// Jetzt schicken.
-        case send(KeyCombo)
+        case send(TileAction)
         /// Das Programm nach vorn holen; die Tasten warten.
         case activate(bundleID: String)
         /// Es wartet schon etwas.
@@ -26,7 +27,7 @@ public struct AppKeyGate: Sendable {
     }
 
     private struct Pending {
-        let combo: KeyCombo
+        let action: TileAction
         let bundleID: String
         let token: Int
         let deadline: TimeInterval
@@ -43,30 +44,31 @@ public struct AppKeyGate: Sendable {
 
     /// `token`: eine Marke des Aufrufers (etwa der Platz der Kachel); sie kommt in `Expired` zurück.
     /// Im gesperrten Zustand geht nichts und wartet nichts.
-    public mutating func request(_ combo: KeyCombo, for bundleID: String, token: Int, frontmost: String?,
+    public mutating func request(_ action: TileAction, for bundleID: String, token: Int, frontmost: String?,
                                  time: TimeInterval, isLocked: Bool = false) -> Decision {
         guard pending == nil, !isLocked else { return .ignore }
-        if Self.same(frontmost, bundleID) { return .send(combo) }
-        pending = Pending(combo: combo, bundleID: bundleID, token: token, deadline: time + timeout)
+        if Self.same(frontmost, bundleID) { return .send(action) }
+        pending = Pending(action: action, bundleID: bundleID, token: token, deadline: time + timeout)
         return .activate(bundleID: bundleID)
     }
 
     /// Das vorderste Programm hat gewechselt oder Zeit ist vergangen.
     /// Ist der Mac inzwischen gesperrt, sind die wartenden Tasten verworfen.
     public mutating func update(frontmost: String?, time: TimeInterval,
-                                isLocked: Bool = false) -> (send: KeyCombo?, expired: Expired?) {
-        guard let waiting = pending else { return (nil, nil) }
+                                isLocked: Bool = false) -> (send: TileAction?, expired: Expired?, activated: Bool) {
+        guard let waiting = pending else { return (nil, nil, false) }
         if isLocked {
             pending = nil
-            return (nil, nil)
+            return (nil, nil, false)
         }
         if time >= waiting.deadline {
             pending = nil
-            return (nil, Expired(bundleID: waiting.bundleID, token: waiting.token))
+            return (nil, Expired(bundleID: waiting.bundleID, token: waiting.token), false)
         }
-        guard Self.same(frontmost, waiting.bundleID) else { return (nil, nil) }
+        guard Self.same(frontmost, waiting.bundleID) else { return (nil, nil, false) }
         pending = nil
-        return (waiting.combo, nil)
+        // `activated`: Die Aktion musste warten, bis ihr Programm vorn war.
+        return (waiting.action, nil, true)
     }
 
     /// Wartende Tasten verwerfen (Sperre, Zurück, Seite geschlossen).

@@ -27,8 +27,8 @@ import Testing
         #expect(pages.openTile(in: tiles) == 1)
         #expect(pages.slotCount(in: tiles) == 3)
         #expect(pages.tap(slot: 0, in: tiles) == .back)
-        #expect(pages.tap(slot: 1, in: tiles) == .shortcut(bundleID: "com.google.Chrome", index: 0, combo: j))
-        #expect(pages.tap(slot: 2, in: tiles) == .shortcut(bundleID: "com.google.Chrome", index: 1, combo: l))
+        #expect(pages.tap(slot: 1, in: tiles) == .shortcut(bundleID: "com.google.Chrome", index: 0, action: .keys(j)))
+        #expect(pages.tap(slot: 2, in: tiles) == .shortcut(bundleID: "com.google.Chrome", index: 1, action: .keys(l)))
         #expect(pages.tap(slot: 3, in: tiles) == nil)
     }
 
@@ -83,7 +83,7 @@ import Testing
         let result6 = pages.sync(with: changed)
         #expect(!result6)
         #expect(pages.slotCount(in: changed) == 2)
-        #expect(pages.tap(slot: 1, in: changed) == .shortcut(bundleID: "com.google.Chrome", index: 0, combo: l))
+        #expect(pages.tap(slot: 1, in: changed) == .shortcut(bundleID: "com.google.Chrome", index: 0, action: .keys(l)))
     }
 
     @Test func withTwoEntriesOfOneAppThePageBelongsToTheFirstWithKeyCombinations() {
@@ -92,12 +92,21 @@ import Testing
         #expect(pages.tap(slot: 0, in: doubled) == .tile(0))
         pages.open(bundleID: "com.google.Chrome")
         #expect(pages.openTile(in: doubled) == 1)
-        #expect(pages.tap(slot: 1, in: doubled) == .shortcut(bundleID: "com.google.Chrome", index: 0, combo: j))
+        #expect(pages.tap(slot: 1, in: doubled) == .shortcut(bundleID: "com.google.Chrome", index: 0, action: .keys(j)))
     }
 
     @Test func syncWithoutAnOpenPageDoesNothing() {
         var pages = ControlPages()
         let result7 = pages.sync(with: tiles)
         #expect(!result7)
+    }
+
+    @Test func menuCommandTileIsAPageTapToo() {
+        let path = MenuPath(names: ["Tab", "Website stummschalten"])
+        let page = [ControlTile(title: nil, symbol: nil, action: .app(bundleID: "com.google.Chrome"),
+                                shortcuts: [ControlTile(title: nil, symbol: nil, action: .menu(path))])]
+        var pages = ControlPages()
+        pages.open(bundleID: "com.google.Chrome")
+        #expect(pages.tap(slot: 1, in: page) == .shortcut(bundleID: "com.google.Chrome", index: 0, action: .menu(path)))
     }
 }

@@ -79,8 +79,8 @@ extension Texts {
         pick("Kachel \(tile), Kürzel \(number): \(reason)", "Tile \(tile), key combination \(number): \(reason)")
     }
     func pageActionNotAllowed(_ kind: String) -> String {
-        pick("Aktion „\(kind)“ ist auf einer Programm-Seite nicht möglich, nur „tasten“.",
-             "Action \"\(kind)\" is not possible on an app page, only \"tasten\".")
+        pick("Aktion „\(kind)“ ist auf einer Programm-Seite nicht möglich, nur „tasten“ und „menü“.",
+             "Action \"\(kind)\" is not possible on an app page, only \"tasten\" and \"menü\".")
     }
     func tooManyShortcuts(limit: Int) -> String {
         pick("Mehr als \(limit) Kürzel: nur die ersten \(limit) werden gezeigt.",
@@ -90,6 +90,13 @@ extension Texts {
         pick("Seite „\(value)“ ist nicht lesbar.", "Site \"\(value)\" cannot be read.")
     }
     var siteNotText: String { pick("„seite“ ist kein Text.", "\"seite\" is not text.") }
+    var menuValueNotAList: String {
+        pick("„wert“ muss eine Liste aus zwei oder drei Namen sein.", "\"wert\" must be a list of two or three names.")
+    }
+    var alternatesNotAList: String {
+        pick("„auch“ muss eine Liste von Namen sein.", "\"auch\" must be a list of names.")
+    }
+    var fallbackNotText: String { pick("„tasten“ ist kein Text.", "\"tasten\" is not text.") }
     var shortcutsNotAList: String { pick("„kacheln“ ist keine Liste.", "\"kacheln\" is not a list.") }
     var shortcutsOnlyForApps: String {
         pick("„kacheln“ gibt es nur bei Programmen.", "\"kacheln\" is only possible for apps.")
