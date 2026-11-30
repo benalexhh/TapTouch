@@ -269,4 +269,18 @@ extension Texts {
     public func kindAppWithShortcuts(_ count: Int) -> String {
         pick("Programm · \(count) Kürzel", "App · \(count) key combination\(count == 1 ? "" : "s")")
     }
+
+    // Menübefehle
+    public func commandUnavailable(_ name: String) -> String {
+        pick("Befehl „\(name)“ ist gerade nicht verfügbar.", "Command \"\(name)\" is not available right now.")
+    }
+    public func commandNotFound(_ name: String) -> String {
+        pick("Befehl „\(name)“ wurde im Menü nicht gefunden.", "Command \"\(name)\" was not found in the menu.")
+    }
+    public func appNotResponding(_ name: String) -> String {
+        pick("„\(name)“ antwortet nicht.", "\"\(name)\" is not responding.")
+    }
+    public func appNotRunning(_ name: String) -> String {
+        pick("„\(name)“ läuft nicht.", "\"\(name)\" is not running.")
+    }
 }

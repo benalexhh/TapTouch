@@ -91,6 +91,8 @@ final class ControlRunner {
             pages.close()
             onPageChange?()
         case .shortcut(let bundleID, _, let action):
+            // Ein Menübefehl ist noch unterwegs: Weitere Tipps auf der Seite tun solange nichts.
+            guard !menuBusy else { return }
             let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
             switch gate.request(action, for: bundleID, token: slot, frontmost: frontmost,
                                 time: ProcessInfo.processInfo.systemUptime, isLocked: isLocked?() ?? false) {
@@ -127,10 +129,113 @@ final class ControlRunner {
         case .keys(let combo):
             sendKeys(combo, slot: slot)
         case .menu(let path):
-            // Vorläufig, bis das Auslösen über das Menü gebaut ist.
-            if let fallback = path.fallback { sendKeys(fallback, slot: slot) }
+            guard let open = pages.openTile(in: config.tiles), case .app(let bundleID) = config.tiles[open].action,
+                  !menuBusy else { return }
+            menuBusy = true
+            let deadline = ProcessInfo.processInfo.systemUptime + (activated ? Self.menuRetryTime : 0)
+            findAndPress(path, bundleID: bundleID, slot: slot, shown: pages, deadline: deadline)
         case .app, .shortcut, .address:
             break
+        }
+    }
+
+    // MARK: Menübefehle
+
+    /// Anfragen an fremde Programme laufen hier, damit die Oberfläche nie auf sie wartet.
+    private let menuQueue = DispatchQueue(label: "local.TapTouch.menus")
+    /// Ein Menübefehl wird gerade gesucht oder ausgelöst.
+    private var menuBusy = false
+    /// So lange wird nach einem Befehl gesucht, wenn sein Programm erst nach vorn geholt wurde:
+    /// Ein gerade gestartetes Programm hat seine Menüs nicht sofort.
+    private static let menuRetryTime: TimeInterval = 3
+    private static let menuRetryInterval: TimeInterval = 0.25
+
+    /// Die Seite ist noch dieselbe und der Mac nicht gesperrt: Nur dann darf noch etwas geschehen.
+    private func menuMayProceed(shown: ControlPages) -> Bool {
+        guard pages == shown, isLocked?() != true else {
+            menuBusy = false
+            return false
+        }
+        return true
+    }
+
+    private func finishMenu(slot: Int, error: String?) {
+        menuBusy = false
+        if let error {
+            failKeys(slot: slot, reason: error)
+        } else {
+            onFeedback?(slot, nil)
+        }
+    }
+
+    private func menuError(_ failure: MenuReader.Failure, bundleID: String) -> String {
+        let name = appDisplayName(bundleID: bundleID) ?? bundleID
+        switch failure {
+        case .notRunning: return texts.appNotRunning(name)
+        case .notTrusted: return texts.title(for: AppStatus.accessibilityMissing)
+        case .noAnswer: return texts.appNotResponding(name)
+        }
+    }
+
+    /// Sucht den Befehl in den Menüs des Programms und löst ihn aus; sonst Ersatz-Kürzel oder rot.
+    private func findAndPress(_ path: MenuPath, bundleID: String, slot: Int, shown: ControlPages, deadline: TimeInterval) {
+        menuQueue.async { [weak self] in
+            let read = MenuReader.read(bundleID: bundleID)
+            DispatchQueue.main.async {
+                guard let self, self.menuMayProceed(shown: shown) else { return }
+                let canRetry = ProcessInfo.processInfo.systemUptime < deadline
+                func retry() {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + Self.menuRetryInterval) { [weak self] in
+                        guard let self, self.menuMayProceed(shown: shown) else { return }
+                        self.findAndPress(path, bundleID: bundleID, slot: slot, shown: shown, deadline: deadline)
+                    }
+                }
+                let menus: [MenuNode]
+                switch read {
+                case .success(let read): menus = read
+                case .failure(let failure):
+                    // Ein gerade gestartetes Programm ist vielleicht noch nicht so weit.
+                    if canRetry, failure != .notTrusted { return retry() }
+                    return self.finishMenu(slot: slot, error: self.menuError(failure, bundleID: bundleID))
+                }
+                let name = path.names.last ?? ""
+                guard let outcome = MenuCommand.decide(MenuCommand.find(path, in: menus), fallback: path.fallback,
+                                                       canRetry: canRetry) else { return retry() }
+                switch outcome {
+                case .unavailable:
+                    self.finishMenu(slot: slot, error: texts.commandUnavailable(name))
+                case .notFound:
+                    self.finishMenu(slot: slot, error: texts.commandNotFound(name))
+                case .sendKeys(let combo):
+                    self.menuBusy = false
+                    self.sendKeys(combo, slot: slot)
+                case .press(let indexPath):
+                    // Der Name, unter dem der Befehl gerade im Menü steht (er kann ein weiterer sein).
+                    var level = menus
+                    var title = ""
+                    for index in indexPath where level.indices.contains(index) {
+                        title = level[index].title
+                        level = level[index].children
+                    }
+                    let expected = title
+                    self.menuQueue.async { [weak self] in
+                        let pressed = MenuReader.press(indexPath, expectedTitle: expected, bundleID: bundleID)
+                        DispatchQueue.main.async {
+                            guard let self else { return }
+                            // Die Seite hat inzwischen gewechselt: Die Rückmeldung hätte keinen Platz mehr.
+                            guard self.pages == shown else {
+                                self.menuBusy = false
+                                return
+                            }
+                            switch pressed {
+                            case .success: self.finishMenu(slot: slot, error: nil)
+                            case .failure(let failure):
+                                self.finishMenu(slot: slot, error: self.menuError(failure, bundleID: bundleID))
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

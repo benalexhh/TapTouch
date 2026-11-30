@@ -83,4 +83,17 @@ import Testing
         #expect(e.kindAppWithShortcuts(3) == "App · 3 key combinations")
         #expect(e.kindAppWithShortcuts(1) == "App · 1 key combination")
     }
+
+    @Test func menuCommandTexts() {
+        let g = Texts(language: .german)
+        let e = Texts(language: .english)
+        #expect(g.commandUnavailable("Vorwärts") == "Befehl „Vorwärts“ ist gerade nicht verfügbar.")
+        #expect(e.commandUnavailable("Forward") == "Command \"Forward\" is not available right now.")
+        #expect(g.commandNotFound("Vorwärts") == "Befehl „Vorwärts“ wurde im Menü nicht gefunden.")
+        #expect(e.commandNotFound("Forward") == "Command \"Forward\" was not found in the menu.")
+        #expect(g.appNotResponding("Chrome") == "„Chrome“ antwortet nicht.")
+        #expect(e.appNotResponding("Chrome") == "\"Chrome\" is not responding.")
+        #expect(g.appNotRunning("Chrome") == "„Chrome“ läuft nicht.")
+        #expect(e.appNotRunning("Chrome") == "\"Chrome\" is not running.")
+    }
 }
