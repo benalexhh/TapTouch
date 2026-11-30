@@ -26,16 +26,16 @@ import Testing
 
     @Test func addAppAppendsATile() {
         var d = standard
-        let added = d.addApp(bundleID: "com.apple.Notes", title: "Notizen")
+        let added = d.addApp(bundleID: "com.apple.Notes")
         #expect(added)
         #expect(d.tiles.count == 11)
-        #expect(d.tiles.last == ControlTile(title: "Notizen", symbol: nil, action: .app(bundleID: "com.apple.Notes")))
+        #expect(d.tiles.last == ControlTile(title: nil, symbol: nil, action: .app(bundleID: "com.apple.Notes")))
         #expect(d.containsApp(bundleID: "com.apple.Notes"))
     }
 
     @Test func addAppRefusesDuplicates() {
         var d = standard
-        let again = d.addApp(bundleID: "com.apple.safari", title: "Safari")
+        let again = d.addApp(bundleID: "com.apple.safari")
         #expect(!again)
         #expect(d.tiles.count == 10)
     }
@@ -43,10 +43,10 @@ import Testing
     @Test func addAppRefusesBeyondFifteen() {
         var d = standard
         for index in 0..<5 {
-            let added = d.addApp(bundleID: "test.app\(index)", title: "App \(index)")
+            let added = d.addApp(bundleID: "test.app\(index)")
             #expect(added)
         }
-        let tooMany = d.addApp(bundleID: "test.one.more", title: "Zu viel")
+        let tooMany = d.addApp(bundleID: "test.one.more")
         #expect(!tooMany)
         #expect(d.tiles.count == 15)
     }
@@ -66,7 +66,7 @@ import Testing
 
     @Test func writtenFileParsesToTheSameTiles() {
         var d = standard
-        d.addApp(bundleID: "com.apple.Notes", title: "Notizen")
+        d.addApp(bundleID: "com.apple.Notes")
         d.move(from: 10, to: 0)
         d.remove(at: 3)
         let parsed = ControlConfig.parse(d.fileData(), texts: Texts(language: .german))
@@ -77,7 +77,7 @@ import Testing
 
     @Test func unknownFieldsSurviveWriting() {
         var d = document(file(["{ \"titel\": \"Safari\", \"notiz\": \"x\", \"farbe\": 3, \"aktion\": \"app\", \"wert\": \"com.apple.Safari\" }"]))!
-        d.addApp(bundleID: "com.apple.Notes", title: "Notizen")
+        d.addApp(bundleID: "com.apple.Notes")
         let written = text(d)
         #expect(written.contains("\"notiz\": \"x\""))
         #expect(written.contains("\"farbe\": 3"))
@@ -110,11 +110,35 @@ import Testing
     }
 
     @Test func titlesWithQuotesAndSlashesAreWrittenCorrectly() {
-        var d = document(file([]))!
-        d.addApp(bundleID: "test.app", title: "A \"B\" /C\\D")
+        var d = document(file([safari, "{ \"titel\": \"A \\\"B\\\" /C\\\\D\", \"aktion\": \"app\", \"wert\": \"test.app\" }"]))!
+        d.move(from: 1, to: 0)
         #expect(text(d).contains("/C"))
         #expect(!text(d).contains("\\/"))
         #expect(ControlDocument(data: d.fileData())?.tiles.first?.title == "A \"B\" /C\\D")
+    }
+
+    @Test func addedAppIsWrittenWithoutATitle() {
+        var d = document(file([safari]))!
+        d.addApp(bundleID: "com.apple.Notes")
+        #expect(text(d).contains("    { \"aktion\": \"app\", \"wert\": \"com.apple.Notes\" }\n"))
+        #expect(d.tiles.last?.title == nil)
+    }
+
+    @Test func movingAndRemovingKeepTitlesAsTheyAre() {
+        let untitled = "{ \"aktion\": \"app\", \"wert\": \"com.apple.mail\" }"
+        var d = document(file([safari, untitled, spotlight]))!
+        d.move(from: 0, to: 1)
+        d.remove(at: 2)
+        #expect(text(d) == """
+        {
+          "kacheln": [
+            { "aktion": "app", "wert": "com.apple.mail" },
+            { "titel": "Safari", "aktion": "app", "wert": "com.apple.Safari" }
+          ]
+        }
+
+        """)
+        #expect(d.tiles.map(\.title) == [nil, "Safari"])
     }
 
     @Test func emptyDocumentWritesAnEmptyList() {

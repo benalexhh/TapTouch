@@ -38,12 +38,13 @@ public struct ControlDocument {
         }
     }
 
+    /// Die neue Kachel bekommt keinen Titel: Sie heißt wie das Programm.
     /// `false`, wenn das Programm schon eine Kachel hat oder das Raster voll ist.
     @discardableResult
-    public mutating func addApp(bundleID: String, title: String) -> Bool {
+    public mutating func addApp(bundleID: String) -> Bool {
         guard !containsApp(bundleID: bundleID), tiles.count < ControlLayout.maxTiles else { return false }
-        entries.append(["titel": title, "aktion": "app", "wert": bundleID])
-        tiles.append(ControlTile(title: title, symbol: nil, action: .app(bundleID: bundleID)))
+        entries.append(["aktion": "app", "wert": bundleID])
+        tiles.append(ControlTile(title: nil, symbol: nil, action: .app(bundleID: bundleID)))
         return true
     }
 

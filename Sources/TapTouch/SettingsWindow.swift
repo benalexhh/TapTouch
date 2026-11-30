@@ -88,7 +88,7 @@ private final class SettingsModel: ObservableObject {
                 }
                 if document.containsApp(bundleID: bundleID) {
                     notes.append("„\(name)“ hat schon eine Kachel.")
-                } else if !document.addApp(bundleID: bundleID, title: name) {
+                } else if !document.addApp(bundleID: bundleID) {
                     notes.append("„\(name)“ passt nicht mehr: Die Steuerung fasst \(ControlLayout.maxTiles) Kacheln.")
                 }
             }
