@@ -181,4 +181,134 @@ import Testing
         #expect(text(d).contains("{ \"wert\": \"j\", \"seite\": \"YouTube.com\" }"))
         #expect(ControlDocument(data: d.fileData())?.tiles[0].shortcuts[0].site == "youtube.com")
     }
+
+    // MARK: Seite eines Programms bearbeiten
+
+    let bare = "{ \"aktion\": \"app\", \"wert\": \"com.google.Chrome\" }"
+    let handwritten = "{ \"aktion\": \"app\", \"wert\": \"com.google.Chrome\", \"kacheln\": [{ \"titel\": \"Zurück\", \"wert\": \"⌘+J\", \"seite\": \"YouTube.com\", \"notiz\": 1 }] }"
+    let mute = MenuPath(names: ["Tab", "Website stummschalten"])
+    let newTab = MenuPath(names: ["Datei", "Neuer Tab"], fallback: KeyCombo(modifiers: [.command], key: "t"))
+
+    /// Nach jeder Änderung muss die geschriebene Datei dieselben Kacheln ergeben.
+    func check(_ d: ControlDocument) {
+        #expect(ControlDocument(data: d.fileData())?.tiles == d.tiles)
+    }
+
+    @Test func firstMenuCommandCreatesThePage() {
+        var d = document(file([safari, bare]))!
+        let added = d.addMenuCommand(mute, title: nil, symbol: nil, toTile: 1)
+        #expect(added)
+        #expect(text(d).contains("""
+            { "aktion": "app", "wert": "com.google.Chrome", "kacheln": [
+                { "aktion": "menü", "wert": ["Tab", "Website stummschalten"] }
+            ] }
+        """))
+        #expect(d.tiles[1].shortcuts.map(\.action) == [.menu(mute)])
+        check(d)
+    }
+
+    @Test func menuCommandIsWrittenWithTitleSymbolAndFallback() {
+        var d = document(file([bare]))!
+        d.addMenuCommand(newTab, title: "Neu", symbol: "plus.square", toTile: 0)
+        #expect(text(d).contains("{ \"titel\": \"Neu\", \"symbol\": \"plus.square\", \"aktion\": \"menü\", \"wert\": [\"Datei\", \"Neuer Tab\"], \"tasten\": \"cmd+t\" }"))
+        #expect(d.tiles[0].shortcuts[0].title == "Neu")
+        check(d)
+    }
+
+    @Test func addingKeepsHandwrittenEntriesAsTheyAre() {
+        var d = document(file([handwritten]))!
+        d.addMenuCommand(mute, title: nil, symbol: nil, toTile: 0)
+        #expect(text(d).contains("{ \"titel\": \"Zurück\", \"wert\": \"⌘+J\", \"seite\": \"YouTube.com\", \"notiz\": 1 },"))
+        #expect(d.tiles[0].shortcuts.count == 2)
+        #expect(d.tiles[0].shortcuts[0].site == "youtube.com")
+        check(d)
+    }
+
+    @Test func addingIsRefusedWhenItCannotWork() {
+        var d = document(file([safari, handwritten, spotlight]))!
+        let before = text(d)
+        let outOfRange = d.addMenuCommand(mute, title: nil, symbol: nil, toTile: 9)
+        let notAnApp = d.addMenuCommand(mute, title: nil, symbol: nil, toTile: 2)
+        #expect(!outOfRange && !notAnApp)
+        d.addMenuCommand(mute, title: nil, symbol: nil, toTile: 1)
+        let twice = d.addMenuCommand(mute, title: "Anders", symbol: nil, toTile: 1)
+        #expect(!twice)
+        d.setAlternates(["Stummschaltung aufheben"], at: 1, ofTile: 1)
+        let underOtherName = d.addMenuCommand(MenuPath(names: ["Tab", "Stummschaltung aufheben"]), title: nil, symbol: nil, toTile: 1)
+        #expect(!underOtherName)
+        #expect(d.tiles[1].shortcuts.count == 2)
+        #expect(before != text(d))
+    }
+
+    @Test func pageHoldsFourteenTiles() {
+        var d = document(file([bare]))!
+        for index in 0..<14 {
+            let added = d.addMenuCommand(MenuPath(names: ["Menü", "Befehl \(index)"]), title: nil, symbol: nil, toTile: 0)
+            #expect(added)
+        }
+        let tooMany = d.addMenuCommand(MenuPath(names: ["Menü", "Zu viel"]), title: nil, symbol: nil, toTile: 0)
+        #expect(!tooMany)
+        #expect(d.tiles[0].shortcuts.count == 14)
+        check(d)
+    }
+
+    @Test func removingTheLastTileRemovesThePage() {
+        var d = document(file([handwritten]))!
+        d.addMenuCommand(mute, title: nil, symbol: nil, toTile: 0)
+        let first = d.removeShortcut(at: 0, ofTile: 0)
+        #expect(first)
+        #expect(d.tiles[0].shortcuts.map(\.action) == [.menu(mute)])
+        d.removeShortcut(at: 0, ofTile: 0)
+        #expect(text(d).components(separatedBy: "\"kacheln\"").count == 2)
+        #expect(text(d).contains("{ \"aktion\": \"app\", \"wert\": \"com.google.Chrome\" }"))
+        #expect(d.tiles[0].shortcuts.isEmpty)
+        let nothingLeft = d.removeShortcut(at: 0, ofTile: 0)
+        #expect(!nothingLeft)
+        check(d)
+    }
+
+    @Test func movingATileOnThePage() {
+        var d = document(file([handwritten]))!
+        d.addMenuCommand(mute, title: nil, symbol: nil, toTile: 0)
+        d.addMenuCommand(newTab, title: nil, symbol: nil, toTile: 0)
+        let moved = d.moveShortcut(from: 2, to: 0, ofTile: 0)
+        #expect(moved)
+        #expect(d.tiles[0].shortcuts.map { TileNaming.title(for: $0, texts: Texts(language: .german)) { _ in nil } }
+            == ["Neuer Tab", "Zurück", "Website stummschalten"])
+        let same = d.moveShortcut(from: 1, to: 1, ofTile: 0)
+        let outside = d.moveShortcut(from: 0, to: 7, ofTile: 0)
+        #expect(!same && !outside)
+        check(d)
+    }
+
+    @Test func changingTitleAndSymbol() {
+        var d = document(file([handwritten]))!
+        d.addMenuCommand(mute, title: nil, symbol: nil, toTile: 0)
+        d.updateShortcut(at: 0, ofTile: 0, title: "10 s zurück", symbol: "gobackward.10")
+        d.updateShortcut(at: 1, ofTile: 0, title: "Stumm", symbol: "speaker.slash")
+        #expect(text(d).contains("{ \"titel\": \"10 s zurück\", \"symbol\": \"gobackward.10\", \"wert\": \"⌘+J\", \"seite\": \"YouTube.com\", \"notiz\": 1 }"))
+        #expect(d.tiles[0].shortcuts[1].title == "Stumm")
+        d.updateShortcut(at: 1, ofTile: 0, title: "  ", symbol: nil)
+        #expect(d.tiles[0].shortcuts[1].title == nil)
+        #expect(d.tiles[0].shortcuts[1].symbol == nil)
+        #expect(text(d).contains("{ \"aktion\": \"menü\", \"wert\": [\"Tab\", \"Website stummschalten\"] }"))
+        let unchanged = d.updateShortcut(at: 1, ofTile: 0, title: nil, symbol: nil)
+        let outside = d.updateShortcut(at: 5, ofTile: 0, title: "x", symbol: nil)
+        #expect(!unchanged && !outside)
+        check(d)
+    }
+
+    @Test func otherNamesOfAMenuCommand() {
+        var d = document(file([handwritten]))!
+        d.addMenuCommand(mute, title: nil, symbol: nil, toTile: 0)
+        let set = d.setAlternates(["Stummschaltung aufheben", "Website stummschalten", "", "Stummschaltung aufheben"], at: 1, ofTile: 0)
+        #expect(set)
+        #expect(text(d).contains("\"wert\": [\"Tab\", \"Website stummschalten\"], \"auch\": [\"Stummschaltung aufheben\"] }"))
+        #expect(d.tiles[0].shortcuts[1].action == .menu(MenuPath(names: mute.names, alternates: ["Stummschaltung aufheben"])))
+        d.setAlternates([], at: 1, ofTile: 0)
+        #expect(!text(d).contains("auch"))
+        let onKeys = d.setAlternates(["x"], at: 0, ofTile: 0)
+        #expect(!onKeys)
+        check(d)
+    }
 }
