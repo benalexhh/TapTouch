@@ -72,15 +72,25 @@ public struct ControlDocument {
         } else {
             lines.append("  \(Self.json(Self.listKey)): [")
             for (index, entry) in entries.enumerated() {
-                let keys = Self.fieldOrder.filter { entry[$0] != nil }
-                    + entry.keys.filter { !Self.fieldOrder.contains($0) }.sorted()
-                let fields = keys.map { "\(Self.json($0)): \(Self.json(entry[$0] as Any))" }.joined(separator: ", ")
-                lines.append("    { \(fields) }\(index < entries.count - 1 ? "," : "")")
+                lines.append("    \(Self.line(for: entry, indent: "    "))\(index < entries.count - 1 ? "," : "")")
             }
             lines.append("  ]")
         }
         lines.append("}")
         return Data((lines.joined(separator: "\n") + "\n").utf8)
+    }
+
+    /// Ein Eintrag als Zeile. Die Kürzel-Liste eines Programms bekommt je Kürzel eine eigene Zeile.
+    private static func line(for entry: [String: Any], indent: String) -> String {
+        let keys = fieldOrder.filter { entry[$0] != nil } + entry.keys.filter { !fieldOrder.contains($0) }.sorted()
+        let fields = keys.map { key -> String in
+            if key == listKey, let nested = entry[key] as? [[String: Any]], !nested.isEmpty {
+                let inner = nested.map { "\(indent)    \(line(for: $0, indent: indent + "    "))" }
+                return "\(json(key)): [\n\(inner.joined(separator: ",\n"))\n\(indent)]"
+            }
+            return "\(json(key)): \(json(entry[key] as Any))"
+        }
+        return "{ \(fields.joined(separator: ", ")) }"
     }
 
     /// Ein einzelner Wert als JSON-Text.

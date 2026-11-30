@@ -53,10 +53,20 @@ public struct ControlTile: Equatable, Sendable {
     /// Der Titel aus der Datei; `nil`, wenn dort keiner steht. Dann benennt `TileNaming` die Kachel.
     public let title: String?
 
-    public init(title: String?, symbol: String?, action: TileAction) {
+    /// Nur bei Programmen: die Tastenkürzel-Kacheln ihrer Seite. Jede hat ein Kürzel als Aktion.
+    public let shortcuts: [ControlTile]
+
+    public init(title: String?, symbol: String?, action: TileAction, shortcuts: [ControlTile] = []) {
         self.title = title
         self.symbol = symbol
         self.action = action
+        self.shortcuts = shortcuts
+    }
+
+    /// Ein Programm mit eigenen Kürzeln: Tippen öffnet seine Seite.
+    public var hasPage: Bool {
+        if case .app = action { return !shortcuts.isEmpty }
+        return false
     }
     /// Name eines Symbols aus Apples Symbolsatz; optional.
     public let symbol: String?
@@ -112,7 +122,11 @@ public struct ControlConfig: Equatable, Sendable {
         var problems: [String] = []
         for (index, entry) in entries.enumerated() {
             switch tile(from: entry, texts: texts) {
-            case .success(let tile): tiles.append(tile)
+            case .success(let tile):
+                let page = shortcuts(of: entry, tile: tile, number: index + 1, texts: texts)
+                problems += page.problems
+                tiles.append(ControlTile(title: tile.title, symbol: tile.symbol, action: tile.action,
+                                         shortcuts: page.shortcuts))
             case .failure(let reason): problems.append(texts.tileProblem(number: index + 1, reason: reason.text))
             }
         }
@@ -131,7 +145,36 @@ public struct ControlConfig: Equatable, Sendable {
         let text: String
     }
 
-    private static func tile(from entry: Any, texts: Texts) -> Result<ControlTile, Reason> {
+    /// Die Kürzel-Kacheln eines Eintrags (Feld „kacheln“) und was an ihnen nicht stimmt.
+    private static func shortcuts(of entry: Any, tile parent: ControlTile, number: Int,
+                                  texts: Texts) -> (shortcuts: [ControlTile], problems: [String]) {
+        guard let fields = entry as? [String: Any], let raw = fields["kacheln"] else { return ([], []) }
+        guard case .app = parent.action else {
+            return ([], [texts.tileProblem(number: number, reason: texts.shortcutsOnlyForApps)])
+        }
+        guard let entries = raw as? [Any] else {
+            return ([], [texts.tileProblem(number: number, reason: texts.shortcutsNotAList)])
+        }
+        var result: [ControlTile] = []
+        var problems: [String] = []
+        for (index, entry) in entries.enumerated() {
+            switch tile(from: entry, texts: texts, onPage: true) {
+            case .success(let shortcut): result.append(shortcut)
+            case .failure(let reason):
+                problems.append(texts.shortcutProblem(tile: number, number: index + 1, reason: reason.text))
+            }
+        }
+        if result.count > ControlLayout.maxPageShortcuts {
+            result = Array(result.prefix(ControlLayout.maxPageShortcuts))
+            problems.append(texts.tileProblem(number: number,
+                                              reason: texts.tooManyShortcuts(limit: ControlLayout.maxPageShortcuts)))
+        }
+        return (result, problems)
+    }
+
+    /// `onPage`: ein Eintrag auf der Seite eines Programms. Dort gibt es nur Tastenkürzel, und
+    /// „aktion“ darf fehlen.
+    private static func tile(from entry: Any, texts: Texts, onPage: Bool = false) -> Result<ControlTile, Reason> {
         guard let fields = entry as? [String: Any] else {
             return .failure(Reason(text: texts.tileIsNoObject))
         }
@@ -140,7 +183,14 @@ public struct ControlConfig: Equatable, Sendable {
             let trimmed = value.trimmingCharacters(in: .whitespaces)
             return trimmed.isEmpty ? nil : trimmed
         }
-        guard let kind = text("aktion") else { return .failure(Reason(text: texts.tileActionMissing)) }
+        let kind: String
+        if onPage {
+            kind = text("aktion") ?? "tasten"
+            guard kind == "tasten" else { return .failure(Reason(text: texts.pageActionNotAllowed(kind))) }
+        } else {
+            guard let given = text("aktion") else { return .failure(Reason(text: texts.tileActionMissing)) }
+            kind = given
+        }
         guard let value = text("wert") else { return .failure(Reason(text: texts.tileValueMissing)) }
 
         let action: TileAction

@@ -184,4 +184,87 @@ import Testing
         #expect(result.config == nil)
         #expect(result.problem?.contains("Kachel 1") == true)
     }
+
+    // MARK: Kürzel-Listen an Programmen
+
+    func chrome(_ shortcuts: String) -> String {
+        "{ \"aktion\": \"app\", \"wert\": \"com.google.Chrome\", \"kacheln\": \(shortcuts) }"
+    }
+    func combo(_ value: String) -> String { "{ \"aktion\": \"tasten\", \"wert\": \"\(value)\" }" }
+
+    @Test func appTileCarriesItsKeyCombinations() {
+        let config = parse(file([safari, chrome("""
+            [ { "titel": "Zurück", "symbol": "gobackward.10", "aktion": "tasten", "wert": "j" },
+              { "titel": "Vor", "wert": "l" },
+              { "aktion": "tasten", "wert": "cmd+t" } ]
+            """)])).config
+        #expect(config?.problems == [])
+        #expect(config?.tiles[1].shortcuts == [
+            ControlTile(title: "Zurück", symbol: "gobackward.10", action: .keys(KeyCombo(modifiers: [], key: "j"))),
+            ControlTile(title: "Vor", symbol: nil, action: .keys(KeyCombo(modifiers: [], key: "l"))),
+            ControlTile(title: nil, symbol: nil, action: .keys(KeyCombo(modifiers: [.command], key: "t"))),
+        ])
+        #expect(config?.tiles[1].hasPage == true)
+        #expect(config?.tiles[0].shortcuts == [])
+        #expect(config?.tiles[0].hasPage == false)
+    }
+
+    @Test func emptyKeyCombinationListMeansNoPage() {
+        let config = parse(file([chrome("[]")])).config
+        #expect(config?.problems == [])
+        #expect(config?.tiles[0].hasPage == false)
+    }
+
+    @Test func brokenKeyCombinationsAreSkippedAndNamedInBothLanguages() {
+        let list = "[ \(combo("j")), { \"aktion\": \"app\", \"wert\": \"x\" }, \(combo("cmd+foo")), 3, { \"titel\": \"A\" } ]"
+        let german = parse(file([safari, chrome(list)])).config
+        #expect(german?.tiles[1].shortcuts.count == 1)
+        #expect(german?.problems == [
+            "Kachel 2, Kürzel 2: Aktion „app“ ist auf einer Programm-Seite nicht möglich, nur „tasten“.",
+            "Kachel 2, Kürzel 3: Tastenkürzel „cmd+foo“ ist nicht lesbar.",
+            "Kachel 2, Kürzel 4: Der Eintrag ist kein Objekt.",
+            "Kachel 2, Kürzel 5: „wert“ fehlt oder ist kein Text.",
+        ])
+        #expect(english(file([safari, chrome(list)])).config?.problems == [
+            "Tile 2, key combination 2: Action \"app\" is not possible on an app page, only \"tasten\".",
+            "Tile 2, key combination 3: Key combination \"cmd+foo\" cannot be read.",
+            "Tile 2, key combination 4: The entry is not an object.",
+            "Tile 2, key combination 5: \"wert\" is missing or not text.",
+        ])
+    }
+
+    @Test func moreThanFourteenKeyCombinationsAreCut() {
+        let list = "[" + Array(repeating: combo("j"), count: 16).joined(separator: ",") + "]"
+        #expect(ControlLayout.maxPageShortcuts == 14)
+        let german = parse(file([chrome(list)])).config
+        #expect(german?.tiles[0].shortcuts.count == 14)
+        #expect(german?.problems == ["Kachel 1: Mehr als 14 Kürzel: nur die ersten 14 werden gezeigt."])
+        #expect(english(file([chrome(list)])).config?.problems
+            == ["Tile 1: More than 14 key combinations: only the first 14 are shown."])
+    }
+
+    @Test(arguments: ["3", "{}", "\"x\"", "null"])
+    func keyCombinationListOfTheWrongTypeIsAProblemButTheTileStays(value: String) {
+        let german = parse(file([chrome(value)])).config
+        #expect(german?.tiles.count == 1)
+        #expect(german?.tiles[0].hasPage == false)
+        #expect(german?.problems == ["Kachel 1: „kacheln“ ist keine Liste."])
+        #expect(english(file([chrome(value)])).config?.problems == ["Tile 1: \"kacheln\" is not a list."])
+    }
+
+    @Test func keyCombinationListOnlyBelongsToApps() {
+        let tile = "{ \"aktion\": \"tasten\", \"wert\": \"f11\", \"kacheln\": [\(combo("j"))] }"
+        let german = parse(file([tile])).config
+        #expect(german?.tiles.count == 1)
+        #expect(german?.tiles[0].shortcuts == [])
+        #expect(german?.problems == ["Kachel 1: „kacheln“ gibt es nur bei Programmen."])
+        #expect(english(file([tile])).config?.problems == ["Tile 1: \"kacheln\" is only possible for apps."])
+    }
+
+    /// Nur Kacheln der obersten Ebene entscheiden, ob die Datei als Ganzes gilt.
+    @Test func appWithOnlyBrokenKeyCombinationsIsStillAValidTile() {
+        let result = parse(file([chrome("[ 3 ]")]))
+        #expect(result.config?.tiles.count == 1)
+        #expect(result.problem == nil)
+    }
 }

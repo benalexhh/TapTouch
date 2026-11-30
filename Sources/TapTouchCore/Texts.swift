@@ -75,6 +75,21 @@ extension Texts {
     func tileKeyComboUnreadable(_ value: String) -> String {
         pick("Tastenkürzel „\(value)“ ist nicht lesbar.", "Key combination \"\(value)\" cannot be read.")
     }
+    func shortcutProblem(tile: Int, number: Int, reason: String) -> String {
+        pick("Kachel \(tile), Kürzel \(number): \(reason)", "Tile \(tile), key combination \(number): \(reason)")
+    }
+    func pageActionNotAllowed(_ kind: String) -> String {
+        pick("Aktion „\(kind)“ ist auf einer Programm-Seite nicht möglich, nur „tasten“.",
+             "Action \"\(kind)\" is not possible on an app page, only \"tasten\".")
+    }
+    func tooManyShortcuts(limit: Int) -> String {
+        pick("Mehr als \(limit) Kürzel: nur die ersten \(limit) werden gezeigt.",
+             "More than \(limit) key combinations: only the first \(limit) are shown.")
+    }
+    var shortcutsNotAList: String { pick("„kacheln“ ist keine Liste.", "\"kacheln\" is not a list.") }
+    var shortcutsOnlyForApps: String {
+        pick("„kacheln“ gibt es nur bei Programmen.", "\"kacheln\" is only possible for apps.")
+    }
     func tileActionUnknown(_ kind: String) -> String {
         pick("Aktion „\(kind)“ ist unbekannt.", "Action \"\(kind)\" is unknown.")
     }

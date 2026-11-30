@@ -24,6 +24,8 @@ public struct ControlLayout: Sendable {
     public static let columns = 5
     public static let rows = 3
     public static var maxTiles: Int { columns * rows }
+    /// So viele Kürzel fasst die Seite eines Programms: Ein Platz gehört der Zurück-Kachel.
+    public static var maxPageShortcuts: Int { maxTiles - 1 }
 
     private static let topRow = (minY: 0.03, maxY: 0.20)
     private static let grid = CGRect(x: 0.02, y: 0.23, width: 0.96, height: 0.605)

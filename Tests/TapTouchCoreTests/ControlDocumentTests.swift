@@ -144,4 +144,32 @@ import Testing
     @Test func emptyDocumentWritesAnEmptyList() {
         #expect(ControlConfig.parse(document(file([]))!.fileData(), texts: Texts(language: .german)).config?.tiles == [])
     }
+
+    // MARK: Kürzel-Listen
+
+    let chrome = "{ \"aktion\": \"app\", \"wert\": \"com.google.Chrome\", \"kacheln\": [{ \"titel\": \"Zurück\", \"symbol\": \"gobackward.10\", \"aktion\": \"tasten\", \"wert\": \"j\" }, { \"wert\": \"⌘+T\", \"notiz\": 1 }] }"
+
+    @Test func keyCombinationListsSurviveEveryEdit() {
+        var d = document(file([safari, chrome, spotlight]))!
+        #expect(d.tiles[1].shortcuts.count == 2)
+        d.move(from: 1, to: 2)
+        d.remove(at: 0)
+        d.addApp(bundleID: "com.apple.Notes")
+        let written = text(d)
+        #expect(written.contains("""
+            { "aktion": "app", "wert": "com.google.Chrome", "kacheln": [
+                { "titel": "Zurück", "symbol": "gobackward.10", "aktion": "tasten", "wert": "j" },
+                { "wert": "⌘+T", "notiz": 1 }
+            ] },
+
+        """))
+        let again = ControlDocument(data: d.fileData())
+        #expect(again?.tiles == d.tiles)
+        #expect(again?.tiles[1].shortcuts.count == 2)
+    }
+
+    @Test func fileWithABrokenKeyCombinationIsNotEditable() {
+        let broken = "{ \"aktion\": \"app\", \"wert\": \"com.google.Chrome\", \"kacheln\": [{ \"wert\": \"cmd+foo\" }] }"
+        #expect(document(file([safari, broken])) == nil)
+    }
 }
