@@ -60,6 +60,7 @@ struct GlassTile: View {
                 Image(nsImage: badge)
                     .resizable()
                     .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
                     .frame(width: frame.height * 0.2, height: frame.height * 0.2)
                     .clipShape(RoundedRectangle(cornerRadius: frame.height * 0.045))
                     .padding(frame.height * 0.08)

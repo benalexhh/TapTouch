@@ -25,7 +25,8 @@ public enum SiteIcon {
     private static func isHostName(_ host: String) -> Bool {
         guard host.count <= 253 else { return false }
         let labels = host.split(separator: ".", omittingEmptySubsequences: false)
-        guard labels.count >= 2 else { return false }
+        // Ein Name, keine Zahlenadresse: Der letzte Teil besteht nicht nur aus Ziffern.
+        guard labels.count >= 2, let last = labels.last, !last.allSatisfy(\.isNumber) else { return false }
         return labels.allSatisfy { label in
             !label.isEmpty && label.count <= 63 && !label.hasPrefix("-") && !label.hasSuffix("-")
                 && label.allSatisfy { allowed.contains($0) && $0 != "." }
@@ -41,6 +42,17 @@ public enum SiteIcon {
         let stem = String(kept.drop { $0 == "." }.prefix(100))
         return (stem.isEmpty ? "seite" : stem) + ".png"
     }
+
+    /// Nur `https` und nur Rechner mit einem öffentlichen Namen: nicht `localhost`, kein Name
+    /// ohne Punkt, keine Zahlenadresse. So lässt sich TapTouch von einer Seite nicht auf Geräte
+    /// im eigenen Netz schicken.
+    public static func isFetchable(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased() else { return false }
+        return isHostName(host)
+    }
+
+    /// Längere `<link>`-Marken werden übergangen; echte sind viel kürzer.
+    private static let maxTagLength = 4096
 
     public static func homepage(of host: String) -> URL? {
         URL(string: "https://\(host)/")
@@ -61,12 +73,13 @@ public enum SiteIcon {
         while let start = text.range(of: "<link", options: .caseInsensitive, range: position..<text.endIndex) {
             guard let end = text.range(of: ">", range: start.upperBound..<text.endIndex) else { break }
             position = end.upperBound
+            guard text.distance(from: start.upperBound, to: end.lowerBound) <= maxTagLength else { continue }
             let attributes = attributes(in: String(text[start.upperBound..<end.lowerBound]))
             let rel = (attributes["rel"] ?? "").lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
             let isTouchIcon = rel.contains { $0.hasPrefix("apple-touch-icon") }
             guard isTouchIcon || rel.contains("icon"), let href = attributes["href"], !href.isEmpty,
                   let url = URL(string: href, relativeTo: base)?.absoluteURL,
-                  url.scheme?.lowercased() == "https", url.host != nil else { continue }
+                  isFetchable(url) else { continue }
             found.append((url, size(attributes["sizes"], isTouchIcon: isTouchIcon)))
         }
         // Stabil sortieren: Bei gleicher Größe gilt die Reihenfolge der Seite.

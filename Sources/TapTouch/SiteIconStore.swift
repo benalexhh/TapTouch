@@ -31,7 +31,8 @@ final class SiteIconStore: @unchecked Sendable {
         configuration.urlCredentialStorage = nil
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 10
-        configuration.timeoutIntervalForResource = 30
+        // 10 Sekunden für die ganze Anfrage, nicht nur für eine Pause darin.
+        configuration.timeoutIntervalForResource = 10
         configuration.httpAdditionalHeaders = ["User-Agent": "TapTouch"]
         session = URLSession(configuration: configuration, delegate: redirects, delegateQueue: nil)
     }
@@ -89,7 +90,8 @@ final class SiteIconStore: @unchecked Sendable {
         if let fallback = SiteIcon.fallback(for: host) { candidates.append(fallback) }
         // Nicht jede Seite hinter jedem genannten Symbol abklappern.
         for url in candidates.prefix(4) {
-            if let (data, _) = await load(url, session: session), let png = png(from: data) { return png }
+            if let (data, _) = await load(url, session: session),
+               let png = SiteIconImage.png(from: data, maxPixel: storedSize) { return png }
         }
         return nil
     }
@@ -97,11 +99,11 @@ final class SiteIconStore: @unchecked Sendable {
     /// Lädt höchstens `maxBytes`; `nil` bei Fehler, Fehlerstatus oder zu großer Antwort.
     /// Liefert auch die Adresse nach Weiterleitungen, damit relative Angaben stimmen.
     private static func load(_ url: URL, session: URLSession) async -> (Data, URL)? {
-        guard url.scheme?.lowercased() == "https" else { return nil }
+        guard SiteIcon.isFetchable(url) else { return nil }
         do {
             let (bytes, response) = try await session.bytes(from: url)
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
-                  let final = http.url, final.scheme?.lowercased() == "https",
+                  let final = http.url, SiteIcon.isFetchable(final),
                   response.expectedContentLength <= Int64(maxBytes) else { return nil }
             var data = Data()
             for try await byte in bytes {
@@ -114,29 +116,12 @@ final class SiteIconStore: @unchecked Sendable {
         }
     }
 
-    /// Liest die Daten als Bild und zeichnet es verkleinert als PNG. `nil`, wenn es kein Bild ist.
-    private static func png(from data: Data) -> Data? {
-        guard !data.isEmpty, let image = NSImage(data: data), image.isValid,
-              image.size.width > 0, image.size.height > 0 else { return nil }
-        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: storedSize, pixelsHigh: storedSize,
-                                            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                                            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
-              let context = NSGraphicsContext(bitmapImageRep: bitmap) else { return nil }
-        bitmap.size = NSSize(width: storedSize, height: storedSize)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = context
-        context.imageInterpolation = .high
-        image.draw(in: NSRect(x: 0, y: 0, width: storedSize, height: storedSize), from: .zero,
-                   operation: .copy, fraction: 1)
-        NSGraphicsContext.restoreGraphicsState()
-        return bitmap.representation(using: .png, properties: [:])
-    }
 }
 
-/// Folgt Weiterleitungen nur, solange sie bei https bleiben.
+/// Folgt Weiterleitungen nur zu https-Adressen mit öffentlichem Namen.
 private final class HTTPSOnlyRedirects: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-        completionHandler(request.url?.scheme?.lowercased() == "https" ? request : nil)
+        completionHandler(request.url.map(SiteIcon.isFetchable) == true ? request : nil)
     }
 }

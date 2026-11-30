@@ -79,4 +79,43 @@ import Testing
         let found = SiteIcon.candidates(inHTML: "<link rel=icon href=/x.png>", base: URL(string: "https://example.com/")!)
         #expect(found.map(\.absoluteString) == ["https://example.com/x.png"])
     }
+
+    // MARK: Aus der Prüfung
+
+    /// Eine überlange Marke darf die Suche nicht aufhalten: Sie wird übergangen.
+    @Test func overlongTagsAreSkipped() {
+        let base = URL(string: "https://example.com/")!
+        let padded = "<link rel=\"icon\" href=\"/big.png\" data-x=\"" + String(repeating: "a", count: 5000) + "\">"
+        let html = padded + "<link rel=\"icon\" href=\"/ok.png\">" + "<link " + String(repeating: "a", count: 200_000) + ">"
+        let clock = ContinuousClock()
+        var found: [URL] = []
+        let elapsed = clock.measure { found = SiteIcon.candidates(inHTML: html, base: base) }
+        #expect(found.map(\.absoluteString) == ["https://example.com/ok.png"])
+        #expect(elapsed < .seconds(1))
+    }
+
+    @Test(arguments: ["192.168.1.1", "10.0.0.1", "https://127.0.0.1/x", "1.2", "example.123"])
+    func numericHostsAreNoSites(text: String) {
+        #expect(SiteIcon.host(from: text) == nil)
+    }
+
+    @Test(arguments: [
+        ("https://cdn.example.net/t.png", true), ("https://example.com:8443/a.ico", true),
+        ("http://example.com/a.png", false), ("https://localhost/a.png", false),
+        ("https://192.168.1.1/a.png", false), ("https://[::1]/a.png", false),
+        ("file:///etc/passwd", false), ("https://printer/a.png", false), ("data:image/png;base64,AAAA", false),
+    ])
+    func onlyPublicLookingHTTPSAddressesAreFetched(address: String, expected: Bool) {
+        #expect(SiteIcon.isFetchable(URL(string: address)!) == expected)
+    }
+
+    @Test func iconsOnLocalHostsAreNotCandidates() {
+        let html = """
+        <link rel="icon" sizes="512x512" href="https://localhost:8080/a.png">
+        <link rel="icon" sizes="256x256" href="https://192.168.1.1/b.png">
+        <link rel="icon" href="/ok.png">
+        """
+        let found = SiteIcon.candidates(inHTML: html, base: URL(string: "https://example.com/")!)
+        #expect(found.map(\.absoluteString) == ["https://example.com/ok.png"])
+    }
 }
