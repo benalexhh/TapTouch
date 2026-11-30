@@ -19,10 +19,10 @@ struct DashView: View {
         ZStack(alignment: .topLeading) {
             if tiles.isEmpty {
                 VStack(spacing: size.height * 0.02) {
-                    Text("Keine Kurzbefehle eingeblendet")
+                    Text(texts.noShortcutsShown)
                         .font(.system(size: size.height * 0.06, weight: .semibold))
                         .foregroundStyle(.primary)
-                    Text("Im Menü unter „Einstellungen“ auswählen.")
+                    Text(texts.chooseInSettings)
                         .font(.system(size: size.height * 0.04))
                         .foregroundStyle(.secondary)
                 }

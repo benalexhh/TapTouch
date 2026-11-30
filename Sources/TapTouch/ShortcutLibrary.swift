@@ -55,7 +55,7 @@ final class ShortcutLibrary {
             }
         case .failure(let error):
             // Die letzte Liste bleibt stehen.
-            lastError = "Kurzbefehle lassen sich nicht abfragen: \(error.reason)"
+            lastError = texts.shortcutsCannotBeListed(error.reason)
         }
         if before.0 != available || before.1 != lastError { onChange?() }
     }
@@ -74,11 +74,11 @@ final class ShortcutLibrary {
             return .failure(QueryError(reason: error.localizedDescription))
         }
         if outcome.timedOut {
-            return .failure(QueryError(reason: "keine Antwort nach \(Int(timeout)) Sekunden."))
+            return .failure(QueryError(reason: texts.noAnswer(seconds: Int(timeout))))
         }
         guard outcome.status == 0, !outcome.crashed else {
             let firstLine = String(decoding: outcome.errorOutput, as: UTF8.self).split(separator: "\n").first.map(String.init)
-            return .failure(QueryError(reason: firstLine ?? (outcome.crashed ? "Der Befehl ist abgestürzt." : "Fehler \(outcome.status).")))
+            return .failure(QueryError(reason: firstLine ?? (outcome.crashed ? texts.commandCrashed : texts.errorStatusSentence(Int(outcome.status)))))
         }
         return .success(ShortcutList.parse(String(decoding: outcome.output, as: UTF8.self)))
     }

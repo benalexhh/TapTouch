@@ -1,0 +1,75 @@
+import Testing
+@testable import TapTouchCore
+
+/// Jeder Text der App: deutsch wortgleich wie vor der Übersetzung, englisch wie vereinbart.
+@Suite struct AppTextsTests {
+    @Test func everyAppTextInBothLanguages() {
+        let g = Texts(language: .german)
+        let e = Texts(language: .english)
+        let rows: [(String, String, String, String)] = [
+            (g.menuShowSurface, e.menuShowSurface, "Oberfläche zeigen", "Show Surface"),
+            (g.menuTouchOn, e.menuTouchOn, "Touch einschalten", "Enable Touch"),
+            (g.menuPointerReturns, e.menuPointerReturns, "Zeiger springt zurück", "Pointer Jumps Back"),
+            (g.menuChooseDisplay, e.menuChooseDisplay, "Bildschirm wählen", "Choose Display"),
+            (g.menuNoExternalDisplay, e.menuNoExternalDisplay, "Kein externer Bildschirm", "No External Display"),
+            (g.menuSettings, e.menuSettings, "Einstellungen …", "Settings…"),
+            (g.menuEditControls, e.menuEditControls, "Steuerung bearbeiten", "Edit Control"),
+            (g.menuReloadControls, e.menuReloadControls, "Steuerung neu laden", "Reload Control"),
+            (g.menuLastError("X"), e.menuLastError("X"), "Letzter Fehler: X", "Last error: X"),
+            (g.menuLaunchAtLogin, e.menuLaunchAtLogin, "Bei Anmeldung starten", "Launch at Login"),
+            (g.menuQuit, e.menuQuit, "TapTouch beenden", "Quit TapTouch"),
+            (g.launchAtLoginFailed, e.launchAtLoginFailed, "„Bei Anmeldung starten“ ließ sich nicht ändern", "\"Launch at Login\" could not be changed"),
+            (g.settingsWindowTitle, e.settingsWindowTitle, "TapTouch – Einstellungen", "TapTouch – Settings"),
+            (g.settingsFileUnreadableNow, e.settingsFileUnreadableNow, "Die Einstellungsdatei lässt sich gerade nicht lesen.", "The settings file cannot be read right now."),
+            (g.settingsFileChanged, e.settingsFileChanged, "Die Datei wurde inzwischen geändert. Bitte noch einmal versuchen.", "The file has changed in the meantime. Please try again."),
+            (g.appHasNoIdentifier("X"), e.appHasNoIdentifier("X"), "„X“ hat keine Kennung und lässt sich nicht hinzufügen.", "\"X\" has no identifier and cannot be added."),
+            (g.appAlreadyHasTile("X"), e.appAlreadyHasTile("X"), "„X“ hat schon eine Kachel.", "\"X\" already has a tile."),
+            (g.appDoesNotFit("X", limit: 15), e.appDoesNotFit("X", limit: 15), "„X“ passt nicht mehr: Die Steuerung fasst 15 Kacheln.", "\"X\" no longer fits: Control holds 15 tiles."),
+            (g.settingsFileHasProblem, e.settingsFileHasProblem, "Die Einstellungsdatei hat ein Problem. Bis es behoben ist, lässt sich hier nichts ändern.", "The settings file has a problem. Nothing can be changed here until it is fixed."),
+            (g.removeTile, e.removeTile, "Kachel entfernen", "Remove tile"),
+            (g.addApp, e.addApp, "Programm hinzufügen …", "Add App…"),
+            (g.controlsCapacity(15), e.controlsCapacity(15), "Die Steuerung fasst 15 Kacheln.", "Control holds 15 tiles."),
+            (g.openFile, e.openFile, "Datei öffnen", "Open File"),
+            (g.controlsHint, e.controlsHint, "Kacheln lassen sich durch Ziehen umsortieren. Tastenkürzel, Adressen und Kurzbefehle trägst du in der Datei ein.", "Drag tiles to reorder them. Key combinations, addresses and shortcuts are entered in the file."),
+            (g.kindApp, e.kindApp, "Programm", "App"),
+            (g.kindKeys, e.kindKeys, "Tastenkürzel", "Key combination"),
+            (g.kindShortcut, e.kindShortcut, "Kurzbefehl", "Shortcut"),
+            (g.kindAddress, e.kindAddress, "Adresse", "Address"),
+            (g.addPrompt, e.addPrompt, "Hinzufügen", "Add"),
+            (g.addMessage, e.addMessage, "Programme für die Steuerung auswählen", "Choose apps for Control"),
+            (g.noShortcutsYet, e.noShortcutsYet, "Es gibt noch keine Kurzbefehle.", "There are no shortcuts yet."),
+            (g.createShortcutHint, e.createShortcutHint, "Lege in der Kurzbefehle-App einen an; er erscheint dann hier.", "Create one in the Shortcuts app; it will then appear here."),
+            (g.shortcutsLoading, e.shortcutsLoading, "Die Kurzbefehle werden abgefragt …", "Loading shortcuts…"),
+            (g.openShortcutsApp, e.openShortcutsApp, "Kurzbefehle öffnen", "Open Shortcuts"),
+            (g.sectionOnTap, e.sectionOnTap, "Auf dem Tap", "On the Tap"),
+            (g.nothingShownYet, e.nothingShownYet, "Noch nichts eingeblendet.", "Nothing shown yet."),
+            (g.sectionHidden, e.sectionHidden, "Ausgeblendet", "Hidden"),
+            (g.dashCapacity(20), e.dashCapacity(20), "Die Ansicht fasst 20 Kurzbefehle.", "The view holds 20 shortcuts."),
+            (g.dashHint, e.dashHint, "Eingeblendete Kurzbefehle lassen sich durch Ziehen umsortieren. Neue Kurzbefehle sind zunächst ausgeblendet.", "Drag shown shortcuts to reorder them. New shortcuts are hidden at first."),
+            (g.tileError(title: "X", reason: "Y"), e.tileError(title: "X", reason: "Y"), "„X“: Y", "\"X\": Y"),
+            (g.shortcutsCannotStart("X"), e.shortcutsCannotStart("X"), "Kurzbefehle lassen sich nicht starten (X).", "Shortcuts cannot be started (X)."),
+            (g.shortcutTimedOut(name: "X", minutes: 2), e.shortcutTimedOut(name: "X", minutes: 2), "Kurzbefehl „X“: nach 2 Minuten nicht fertig.", "Shortcut \"X\": not finished after 2 minutes."),
+            (g.shortcutFailed(name: "X", reason: "Y"), e.shortcutFailed(name: "X", reason: "Y"), "Kurzbefehl „X“: Y", "Shortcut \"X\": Y"),
+            (g.errorStatus(3), e.errorStatus(3), "Fehler 3", "Error 3"),
+            (g.appNotInstalled("X"), e.appNotInstalled("X"), "App „X“ ist nicht installiert.", "App \"X\" is not installed."),
+            (g.keyNotInLayout("X"), e.keyNotInLayout("X"), "Taste „X“ gibt es in der aktiven Belegung nicht.", "Key \"X\" does not exist in the active keyboard layout."),
+            (g.addressCannotOpen("X"), e.addressCannotOpen("X"), "Adresse „X“ lässt sich nicht öffnen.", "Address \"X\" cannot be opened."),
+            (g.moveNotPossible, e.moveNotPossible, "Verschieben nicht möglich: Die Einstellungsdatei hat sich geändert oder hat ein Problem.", "Cannot move: the settings file has changed or has a problem."),
+            (g.shortcutsCannotBeListed("X"), e.shortcutsCannotBeListed("X"), "Kurzbefehle lassen sich nicht abfragen: X", "Shortcuts cannot be listed: X"),
+            (g.noAnswer(seconds: 5), e.noAnswer(seconds: 5), "keine Antwort nach 5 Sekunden.", "no answer after 5 seconds."),
+            (g.commandCrashed, e.commandCrashed, "Der Befehl ist abgestürzt.", "The command crashed."),
+            (g.errorStatusSentence(3), e.errorStatusSentence(3), "Fehler 3.", "Error 3."),
+            (g.fileCannotBeWritten("X"), e.fileCannotBeWritten("X"), "Die Einstellungsdatei lässt sich nicht schreiben: X", "The settings file cannot be written: X"),
+            (g.fileMissing, e.fileMissing, "Einstellungsdatei nicht lesbar: Die Datei fehlt oder lässt sich nicht öffnen.", "Settings file not readable: the file is missing or cannot be opened."),
+            (g.fileUnreadable("X"), e.fileUnreadable("X"), "Einstellungsdatei nicht lesbar: X", "Settings file not readable: X"),
+            (g.unknownError, e.unknownError, "unbekannter Fehler", "unknown error"),
+            (g.noShortcutsShown, e.noShortcutsShown, "Keine Kurzbefehle eingeblendet", "No shortcuts shown"),
+            (g.chooseInSettings, e.chooseInSettings, "Im Menü unter „Einstellungen“ auswählen.", "Choose them under \"Settings\" in the menu."),
+        ]
+        #expect(rows.count == 58)
+        for (german, english, expectedGerman, expectedEnglish) in rows {
+            #expect(german == expectedGerman)
+            #expect(english == expectedEnglish)
+        }
+    }
+}

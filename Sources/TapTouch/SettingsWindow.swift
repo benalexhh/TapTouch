@@ -36,7 +36,7 @@ private final class SettingsModel: ObservableObject {
         } else {
             tiles = controlStore.config.tiles
             fileProblems = controlStore.problems.isEmpty
-                ? ["Die Einstellungsdatei lässt sich gerade nicht lesen."] : controlStore.problems
+                ? [texts.settingsFileUnreadableNow] : controlStore.problems
         }
         let available = dashStore.library.available
         shown = dashStore.visible
@@ -66,7 +66,7 @@ private final class SettingsModel: ObservableObject {
         // Dann träfe die Änderung womöglich die falsche Kachel.
         guard document.tiles == tiles else {
             reload()
-            controlNote = "Die Datei wurde inzwischen geändert. Bitte noch einmal versuchen."
+            controlNote = texts.settingsFileChanged
             return false
         }
         change(&document)
@@ -81,15 +81,15 @@ private final class SettingsModel: ObservableObject {
         var notes: [String] = []
         edit { document in
             for url in urls {
-                let name = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+                let name = appDisplayName(at: url)
                 guard let bundleID = Bundle(url: url)?.bundleIdentifier else {
-                    notes.append("„\(name)“ hat keine Kennung und lässt sich nicht hinzufügen.")
+                    notes.append(texts.appHasNoIdentifier(name))
                     continue
                 }
                 if document.containsApp(bundleID: bundleID) {
-                    notes.append("„\(name)“ hat schon eine Kachel.")
+                    notes.append(texts.appAlreadyHasTile(name))
                 } else if !document.addApp(bundleID: bundleID) {
-                    notes.append("„\(name)“ passt nicht mehr: Die Steuerung fasst \(ControlLayout.maxTiles) Kacheln.")
+                    notes.append(texts.appDoesNotFit(name, limit: ControlLayout.maxTiles))
                 }
             }
         }
@@ -142,9 +142,9 @@ private struct SettingsView: View {
     var body: some View {
         TabView {
             ControlsTab(model: model)
-                .tabItem { Label("Steuerung", systemImage: "square.grid.2x2") }
+                .tabItem { Label(texts.title(for: SurfaceMode.keys), systemImage: "square.grid.2x2") }
             DashTab(model: model)
-                .tabItem { Label("Kurzbefehle", systemImage: "bolt") }
+                .tabItem { Label(texts.title(for: SurfaceMode.dashboards), systemImage: "bolt") }
         }
         .padding()
         .frame(width: 520, height: 500)
@@ -158,7 +158,7 @@ private struct ControlsTab: View {
         VStack(alignment: .leading, spacing: 10) {
             if !model.canEditControls {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label("Die Einstellungsdatei hat ein Problem. Bis es behoben ist, lässt sich hier nichts ändern.",
+                    Label(texts.settingsFileHasProblem,
                           systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                     ForEach(model.fileProblems, id: \.self) { Text($0).font(.callout).foregroundStyle(.secondary) }
@@ -169,7 +169,7 @@ private struct ControlsTab: View {
                     HStack(spacing: 10) {
                         TileIcon(tile: tile)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(tile.title ?? "")
+                            Text(displayTitle(tile))
                             Text(kind(of: tile)).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
@@ -179,7 +179,7 @@ private struct ControlsTab: View {
                             Image(systemName: "minus.circle")
                         }
                         .buttonStyle(.borderless)
-                        .help("Kachel entfernen")
+                        .help(texts.removeTile)
                         .disabled(!model.canEditControls)
                     }
                 }
@@ -193,15 +193,15 @@ private struct ControlsTab: View {
                 Text(note).font(.callout).foregroundStyle(.secondary)
             }
             HStack {
-                Button("Programm hinzufügen …") { chooseApps() }
+                Button(texts.addApp) { chooseApps() }
                     .disabled(!model.canEditControls || model.controlsAreFull)
                 if model.controlsAreFull {
-                    Text("Die Steuerung fasst \(ControlLayout.maxTiles) Kacheln.").font(.callout).foregroundStyle(.secondary)
+                    Text(texts.controlsCapacity(ControlLayout.maxTiles)).font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("Datei öffnen") { model.openFile() }
+                Button(texts.openFile) { model.openFile() }
             }
-            Text("Kacheln lassen sich durch Ziehen umsortieren. Tastenkürzel, Adressen und Kurzbefehle trägst du in der Datei ein.")
+            Text(texts.controlsHint)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -210,10 +210,10 @@ private struct ControlsTab: View {
 
     private func kind(of tile: ControlTile) -> String {
         switch tile.action {
-        case .app: "Programm"
-        case .keys: "Tastenkürzel"
-        case .shortcut: "Kurzbefehl"
-        case .address: "Adresse"
+        case .app: texts.kindApp
+        case .keys: texts.kindKeys
+        case .shortcut: texts.kindShortcut
+        case .address: texts.kindAddress
         }
     }
 
@@ -223,8 +223,8 @@ private struct ControlsTab: View {
         panel.allowedContentTypes = [.application]
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
-        panel.prompt = "Hinzufügen"
-        panel.message = "Programme für die Steuerung auswählen"
+        panel.prompt = texts.addPrompt
+        panel.message = texts.addMessage
         if panel.runModal() == .OK {
             model.controlNote = nil
             model.addApps(panel.urls)
@@ -258,39 +258,39 @@ private struct DashTab: View {
                 Spacer()
                 VStack(spacing: 8) {
                     if model.shortcutsKnown {
-                        Text("Es gibt noch keine Kurzbefehle.")
-                        Text("Lege in der Kurzbefehle-App einen an; er erscheint dann hier.")
+                        Text(texts.noShortcutsYet)
+                        Text(texts.createShortcutHint)
                             .font(.callout).foregroundStyle(.secondary)
                     } else {
-                        Text("Die Kurzbefehle werden abgefragt …").foregroundStyle(.secondary)
+                        Text(texts.shortcutsLoading).foregroundStyle(.secondary)
                     }
-                    Button("Kurzbefehle öffnen") { model.openShortcutsApp() }
+                    Button(texts.openShortcutsApp) { model.openShortcutsApp() }
                 }
                 .frame(maxWidth: .infinity)
                 Spacer()
             } else {
                 List {
-                    Section("Auf dem Tap") {
+                    Section(texts.sectionOnTap) {
                         if model.shown.isEmpty {
-                            Text("Noch nichts eingeblendet.").foregroundStyle(.secondary)
+                            Text(texts.nothingShownYet).foregroundStyle(.secondary)
                         }
                         ForEach(model.shown, id: \.id) { row($0, isShown: true) }
                             .onMove { model.moveShortcut(from: $0, to: $1) }
                     }
                     if !model.hidden.isEmpty {
-                        Section("Ausgeblendet") {
+                        Section(texts.sectionHidden) {
                             ForEach(model.hidden, id: \.id) { row($0, isShown: false) }
                         }
                     }
                 }
                 HStack {
                     if model.dashIsFull {
-                        Text("Die Ansicht fasst \(DashSelection.maxShown) Kurzbefehle.").font(.callout).foregroundStyle(.secondary)
+                        Text(texts.dashCapacity(DashSelection.maxShown)).font(.callout).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Kurzbefehle öffnen") { model.openShortcutsApp() }
+                    Button(texts.openShortcutsApp) { model.openShortcutsApp() }
                 }
-                Text("Eingeblendete Kurzbefehle lassen sich durch Ziehen umsortieren. Neue Kurzbefehle sind zunächst ausgeblendet.")
+                Text(texts.dashHint)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -318,7 +318,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let pointer: SystemPointer
     private lazy var window: NSWindow = {
         let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
-        window.title = "TapTouch – Einstellungen"
+        window.title = texts.settingsWindowTitle
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.isReleasedWhenClosed = false
         window.delegate = self

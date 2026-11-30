@@ -6,6 +6,13 @@ cd "$(dirname "$0")/.."
 IDENTITY="TapTouch Local"
 APP="${APP:-build/TapTouch.app}"
 VERSION="$(cat VERSION)"
+# Alle Sprachen, die macOS mitbringt: So liefert das System Programmnamen und Dialoge in der
+# Sprache des Nutzers. TapTouchs eigene Texte sind deutsch oder englisch (Texts.swift).
+LOCALIZATIONS=""
+for code in en de ar ca cs da el en_AU en_CA en_GB en_IN en_PH es es_419 es_US fi fr fr_CA he hi hr hu id it \
+    ja ko ms nl no pl pt_BR pt_PT ro ru sk sl sv th tr uk vi zh_CN zh_HK zh_TW; do
+    LOCALIZATIONS="$LOCALIZATIONS<string>$code</string>"
+done
 
 swift build -c release
 rm -rf "$APP"
@@ -18,6 +25,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <dict>
     <key>CFBundleIdentifier</key><string>local.TapTouch</string>
     <key>CFBundleName</key><string>TapTouch</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key><array>$LOCALIZATIONS</array>
     <key>CFBundleExecutable</key><string>TapTouch</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$VERSION</string>

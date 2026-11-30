@@ -54,7 +54,7 @@ final class ControlConfigStore {
             // Einem Link folgen, statt ihn durch eine Datei zu ersetzen.
             try document.fileData().write(to: fileURL.resolvingSymlinksInPath(), options: .atomic)
         } catch {
-            return "Die Einstellungsdatei lässt sich nicht schreiben: \(error.localizedDescription)"
+            return texts.fileCannotBeWritten(error.localizedDescription)
         }
         reload()
         return nil
@@ -62,7 +62,7 @@ final class ControlConfigStore {
 
     private func load() {
         guard let data = try? Data(contentsOf: fileURL) else {
-            problems = ["Einstellungsdatei nicht lesbar: Die Datei fehlt oder lässt sich nicht öffnen."]
+            problems = [texts.fileMissing]
             return
         }
         let result = ControlConfig.parse(data, texts: texts)
@@ -71,7 +71,7 @@ final class ControlConfigStore {
             problems = parsed.problems
         } else {
             // Die bisherige Belegung bleibt; beim Start ist das die Startbelegung.
-            problems = ["Einstellungsdatei nicht lesbar: \(result.problem ?? "unbekannter Fehler")"]
+            problems = [texts.fileUnreadable(result.problem ?? texts.unknownError)]
         }
     }
 }

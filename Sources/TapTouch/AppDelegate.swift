@@ -141,7 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let runner = pointer.controlRunner
         // Nur auf dem Stand verschieben, der gerade zu sehen ist.
         guard var document = controlStore.document, document.tiles == runner.config.tiles else {
-            runner.fail(tile: from, reason: "Verschieben nicht möglich: Die Einstellungsdatei hat sich geändert oder hat ein Problem.")
+            runner.fail(tile: from, reason: texts.moveNotPossible)
             return
         }
         document.move(from: from, to: to)

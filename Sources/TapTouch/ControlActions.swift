@@ -38,7 +38,7 @@ final class ControlRunner {
             guard config.tiles.indices.contains(index) else { return }
             let tile = config.tiles[index]
             run(tile.action) { [weak self] error in
-                if let error { self?.lastError = "„\(tile.title ?? "")“: \(error)" }
+                if let error { self?.lastError = texts.tileError(title: displayTitle(tile), reason: error) }
                 self?.onFeedback?(index, error)
             }
         }
@@ -54,15 +54,15 @@ final class ControlRunner {
             outcome = try ProcessRunner.run(URL(fileURLWithPath: "/usr/bin/shortcuts"), ["run", argument],
                                             timeout: shortcutTimeout)
         } catch {
-            return "Kurzbefehle lassen sich nicht starten (\(error.localizedDescription))."
+            return texts.shortcutsCannotStart(error.localizedDescription)
         }
         if outcome.timedOut {
-            return "Kurzbefehl „\(name)“: nach \(Int(shortcutTimeout / 60)) Minuten nicht fertig."
+            return texts.shortcutTimedOut(name: name, minutes: Int(shortcutTimeout / 60))
         }
         guard outcome.status != 0 || outcome.crashed else { return nil }
         let firstLine = String(decoding: outcome.errorOutput, as: UTF8.self)
-            .split(separator: "\n").first.map(String.init) ?? "Fehler \(outcome.status)"
-        return "Kurzbefehl „\(name)“: \(firstLine)"
+            .split(separator: "\n").first.map(String.init) ?? texts.errorStatus(Int(outcome.status))
+        return texts.shortcutFailed(name: name, reason: firstLine)
     }
 
     /// Führt die Aktion aus, ohne die Oberfläche aufzuhalten. `completion` kommt auf dem
@@ -71,14 +71,14 @@ final class ControlRunner {
         switch action {
         case .app(let bundleID):
             guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
-                return completion("App „\(bundleID)“ ist nicht installiert.")
+                return completion(texts.appNotInstalled(bundleID))
             }
             NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
                 DispatchQueue.main.async { completion(error?.localizedDescription) }
             }
         case .keys(let combo):
             guard let keyCode = labels.keyCode(for: combo.key) else {
-                return completion("Taste „\(combo.key)“ gibt es in der aktiven Belegung nicht.")
+                return completion(texts.keyNotInLayout(combo.key))
             }
             KeySender.post(.down(keyCode: keyCode, modifiers: combo.modifiers, isRepeat: false))
             KeySender.post(.up(keyCode: keyCode, modifiers: combo.modifiers))
@@ -86,7 +86,7 @@ final class ControlRunner {
 
         case .address(let text):
             guard let url = URL(string: text), url.scheme != nil, NSWorkspace.shared.open(url) else {
-                return completion("Adresse „\(text)“ lässt sich nicht öffnen.")
+                return completion(texts.addressCannotOpen(text))
             }
             completion(nil)
 

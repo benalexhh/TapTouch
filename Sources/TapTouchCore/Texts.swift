@@ -116,3 +116,123 @@ extension Texts {
         return modifiers + key
     }
 }
+
+// MARK: Menü, Einstellungsfenster und Meldungen der App
+
+extension Texts {
+    public var menuShowSurface: String { pick("Oberfläche zeigen", "Show Surface") }
+    public var menuTouchOn: String { pick("Touch einschalten", "Enable Touch") }
+    public var menuPointerReturns: String { pick("Zeiger springt zurück", "Pointer Jumps Back") }
+    public var menuChooseDisplay: String { pick("Bildschirm wählen", "Choose Display") }
+    public var menuNoExternalDisplay: String { pick("Kein externer Bildschirm", "No External Display") }
+    public var menuSettings: String { pick("Einstellungen …", "Settings…") }
+    public var menuEditControls: String { pick("Steuerung bearbeiten", "Edit Control") }
+    public var menuReloadControls: String { pick("Steuerung neu laden", "Reload Control") }
+    public func menuLastError(_ value: String) -> String {
+        pick("Letzter Fehler: \(value)",
+             "Last error: \(value)")
+    }
+    public var menuLaunchAtLogin: String { pick("Bei Anmeldung starten", "Launch at Login") }
+    public var menuQuit: String { pick("TapTouch beenden", "Quit TapTouch") }
+    public var launchAtLoginFailed: String { pick("„Bei Anmeldung starten“ ließ sich nicht ändern", "\"Launch at Login\" could not be changed") }
+    public var settingsWindowTitle: String { pick("TapTouch – Einstellungen", "TapTouch – Settings") }
+    public var settingsFileUnreadableNow: String { pick("Die Einstellungsdatei lässt sich gerade nicht lesen.", "The settings file cannot be read right now.") }
+    public var settingsFileChanged: String { pick("Die Datei wurde inzwischen geändert. Bitte noch einmal versuchen.", "The file has changed in the meantime. Please try again.") }
+    public func appHasNoIdentifier(_ value: String) -> String {
+        pick("„\(value)“ hat keine Kennung und lässt sich nicht hinzufügen.",
+             "\"\(value)\" has no identifier and cannot be added.")
+    }
+    public func appAlreadyHasTile(_ value: String) -> String {
+        pick("„\(value)“ hat schon eine Kachel.",
+             "\"\(value)\" already has a tile.")
+    }
+    public func appDoesNotFit(_ value: String, limit: Int) -> String {
+        pick("„\(value)“ passt nicht mehr: Die Steuerung fasst \(limit) Kacheln.",
+             "\"\(value)\" no longer fits: Control holds \(limit) tiles.")
+    }
+    public var settingsFileHasProblem: String { pick("Die Einstellungsdatei hat ein Problem. Bis es behoben ist, lässt sich hier nichts ändern.", "The settings file has a problem. Nothing can be changed here until it is fixed.") }
+    public var removeTile: String { pick("Kachel entfernen", "Remove tile") }
+    public var addApp: String { pick("Programm hinzufügen …", "Add App…") }
+    public func controlsCapacity(_ value: Int) -> String {
+        pick("Die Steuerung fasst \(value) Kacheln.",
+             "Control holds \(value) tiles.")
+    }
+    public var openFile: String { pick("Datei öffnen", "Open File") }
+    public var controlsHint: String { pick("Kacheln lassen sich durch Ziehen umsortieren. Tastenkürzel, Adressen und Kurzbefehle trägst du in der Datei ein.", "Drag tiles to reorder them. Key combinations, addresses and shortcuts are entered in the file.") }
+    public var kindApp: String { pick("Programm", "App") }
+    public var kindKeys: String { pick("Tastenkürzel", "Key combination") }
+    public var kindShortcut: String { pick("Kurzbefehl", "Shortcut") }
+    public var kindAddress: String { pick("Adresse", "Address") }
+    public var addPrompt: String { pick("Hinzufügen", "Add") }
+    public var addMessage: String { pick("Programme für die Steuerung auswählen", "Choose apps for Control") }
+    public var noShortcutsYet: String { pick("Es gibt noch keine Kurzbefehle.", "There are no shortcuts yet.") }
+    public var createShortcutHint: String { pick("Lege in der Kurzbefehle-App einen an; er erscheint dann hier.", "Create one in the Shortcuts app; it will then appear here.") }
+    public var shortcutsLoading: String { pick("Die Kurzbefehle werden abgefragt …", "Loading shortcuts…") }
+    public var openShortcutsApp: String { pick("Kurzbefehle öffnen", "Open Shortcuts") }
+    public var sectionOnTap: String { pick("Auf dem Tap", "On the Tap") }
+    public var nothingShownYet: String { pick("Noch nichts eingeblendet.", "Nothing shown yet.") }
+    public var sectionHidden: String { pick("Ausgeblendet", "Hidden") }
+    public func dashCapacity(_ value: Int) -> String {
+        pick("Die Ansicht fasst \(value) Kurzbefehle.",
+             "The view holds \(value) shortcuts.")
+    }
+    public var dashHint: String { pick("Eingeblendete Kurzbefehle lassen sich durch Ziehen umsortieren. Neue Kurzbefehle sind zunächst ausgeblendet.", "Drag shown shortcuts to reorder them. New shortcuts are hidden at first.") }
+    public func tileError(title: String, reason: String) -> String {
+        pick("„\(title)“: \(reason)",
+             "\"\(title)\": \(reason)")
+    }
+    public func shortcutsCannotStart(_ value: String) -> String {
+        pick("Kurzbefehle lassen sich nicht starten (\(value)).",
+             "Shortcuts cannot be started (\(value)).")
+    }
+    public func shortcutTimedOut(name: String, minutes: Int) -> String {
+        pick("Kurzbefehl „\(name)“: nach \(minutes) Minuten nicht fertig.",
+             "Shortcut \"\(name)\": not finished after \(minutes) minutes.")
+    }
+    public func shortcutFailed(name: String, reason: String) -> String {
+        pick("Kurzbefehl „\(name)“: \(reason)",
+             "Shortcut \"\(name)\": \(reason)")
+    }
+    public func errorStatus(_ value: Int) -> String {
+        pick("Fehler \(value)",
+             "Error \(value)")
+    }
+    public func appNotInstalled(_ value: String) -> String {
+        pick("App „\(value)“ ist nicht installiert.",
+             "App \"\(value)\" is not installed.")
+    }
+    public func keyNotInLayout(_ value: String) -> String {
+        pick("Taste „\(value)“ gibt es in der aktiven Belegung nicht.",
+             "Key \"\(value)\" does not exist in the active keyboard layout.")
+    }
+    public func addressCannotOpen(_ value: String) -> String {
+        pick("Adresse „\(value)“ lässt sich nicht öffnen.",
+             "Address \"\(value)\" cannot be opened.")
+    }
+    public var moveNotPossible: String { pick("Verschieben nicht möglich: Die Einstellungsdatei hat sich geändert oder hat ein Problem.", "Cannot move: the settings file has changed or has a problem.") }
+    public func shortcutsCannotBeListed(_ value: String) -> String {
+        pick("Kurzbefehle lassen sich nicht abfragen: \(value)",
+             "Shortcuts cannot be listed: \(value)")
+    }
+    public func noAnswer(seconds: Int) -> String {
+        pick("keine Antwort nach \(seconds) Sekunden.",
+             "no answer after \(seconds) seconds.")
+    }
+    public var commandCrashed: String { pick("Der Befehl ist abgestürzt.", "The command crashed.") }
+    public func errorStatusSentence(_ value: Int) -> String {
+        pick("Fehler \(value).",
+             "Error \(value).")
+    }
+    public func fileCannotBeWritten(_ value: String) -> String {
+        pick("Die Einstellungsdatei lässt sich nicht schreiben: \(value)",
+             "The settings file cannot be written: \(value)")
+    }
+    public var fileMissing: String { pick("Einstellungsdatei nicht lesbar: Die Datei fehlt oder lässt sich nicht öffnen.", "Settings file not readable: the file is missing or cannot be opened.") }
+    public func fileUnreadable(_ value: String) -> String {
+        pick("Einstellungsdatei nicht lesbar: \(value)",
+             "Settings file not readable: \(value)")
+    }
+    public var unknownError: String { pick("unbekannter Fehler", "unknown error") }
+    public var noShortcutsShown: String { pick("Keine Kurzbefehle eingeblendet", "No shortcuts shown") }
+    public var chooseInSettings: String { pick("Im Menü unter „Einstellungen“ auswählen.", "Choose them under \"Settings\" in the menu.") }
+}

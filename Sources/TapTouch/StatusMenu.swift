@@ -88,13 +88,13 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
 
         if controller.mode == .screen {
-            menu.addItem(item("Oberfläche zeigen", #selector(showSurface)))
+            menu.addItem(item(texts.menuShowSurface, #selector(showSurface)))
         }
-        menu.addItem(item("Touch einschalten", #selector(toggleEnabled), checked: controller.isEnabled))
-        menu.addItem(item("Zeiger springt zurück", #selector(toggleReturnsPointer), checked: pipeline.returnsPointer))
+        menu.addItem(item(texts.menuTouchOn, #selector(toggleEnabled), checked: controller.isEnabled))
+        menu.addItem(item(texts.menuPointerReturns, #selector(toggleReturnsPointer), checked: pipeline.returnsPointer))
 
         if !DisplayFinder.autoDetected() {
-            let chooser = NSMenuItem(title: "Bildschirm wählen", action: nil, keyEquivalent: "")
+            let chooser = NSMenuItem(title: texts.menuChooseDisplay, action: nil, keyEquivalent: "")
             let submenu = NSMenu()
             let chosen = defaults.string(forKey: Key.manualDisplayUUID)
             for display in DisplayFinder.externalDisplays() {
@@ -103,7 +103,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
                 submenu.addItem(entry)
             }
             if submenu.items.isEmpty {
-                let none = NSMenuItem(title: "Kein externer Bildschirm", action: nil, keyEquivalent: "")
+                let none = NSMenuItem(title: texts.menuNoExternalDisplay, action: nil, keyEquivalent: "")
                 none.isEnabled = false
                 submenu.addItem(none)
             }
@@ -113,14 +113,14 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
         if let store = controlStore {
             menu.addItem(.separator())
-            let settingsItem = item("Einstellungen …", #selector(openSettings))
+            let settingsItem = item(texts.menuSettings, #selector(openSettings))
             settingsItem.keyEquivalent = ","
             menu.addItem(settingsItem)
-            menu.addItem(item("Steuerung bearbeiten", #selector(editControls)))
-            menu.addItem(item("Steuerung neu laden", #selector(reloadControls)))
+            menu.addItem(item(texts.menuEditControls, #selector(editControls)))
+            menu.addItem(item(texts.menuReloadControls, #selector(reloadControls)))
             var notes = store.problems
             if let error = shortcutLibrary?.lastError { notes.append(error) }
-            if let error = controlRunner?.lastError { notes.append("Letzter Fehler: \(error)") }
+            if let error = controlRunner?.lastError { notes.append(texts.menuLastError(error)) }
             for note in notes {
                 let line = NSMenuItem(title: note, action: nil, keyEquivalent: "")
                 line.isEnabled = false
@@ -128,10 +128,10 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             }
             menu.addItem(.separator())
         }
-        menu.addItem(item("Bei Anmeldung starten", #selector(toggleLaunchAtLogin),
+        menu.addItem(item(texts.menuLaunchAtLogin, #selector(toggleLaunchAtLogin),
                           checked: SMAppService.mainApp.status == .enabled))
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "TapTouch beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: texts.menuQuit, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
     }
 
@@ -191,7 +191,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             }
         } catch {
             let alert = NSAlert()
-            alert.messageText = "„Bei Anmeldung starten“ ließ sich nicht ändern"
+            alert.messageText = texts.launchAtLoginFailed
             alert.informativeText = error.localizedDescription
             alert.runModal()
         }

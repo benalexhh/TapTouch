@@ -169,7 +169,7 @@ final class SurfaceWindowController {
                let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
                 icon = NSWorkspace.shared.icon(forFile: url.path)
             }
-            return TileDisplay(id: id, title: tile.title ?? "", icon: icon, symbol: tile.symbol ?? "square.grid.2x2")
+            return TileDisplay(id: id, title: displayTitle(tile), icon: icon, symbol: tile.symbol ?? "square.grid.2x2")
         }
         controller.setControlTileCount(runner.config.tiles.count)
         if runner.config.tiles != shownTiles {

@@ -14,8 +14,9 @@ und erzeugt daraus Zeigerbewegungen, Klicks und Tastendrücke.
 > one) into a touch input device for the Mac, with its own on-screen
 > surface: touchpad, keyboard, a Control-Center-like panel and a page of
 > Shortcuts. macOS shows a picture on the Tap but ignores its touch
-> controller; TapTouch reads it directly. The app and this guide are in
-> German. Requires an Apple silicon Mac with macOS 27.
+> controller; TapTouch reads it directly. The app speaks German and
+> English, following the system language; this guide is in German.
+> Requires an Apple silicon Mac with macOS 27.
 
 TapTouch ist ein privates Projekt und steht in keiner Verbindung zu
 Logitech oder Apple.
@@ -62,9 +63,10 @@ neu erteilt werden. Wer das vermeiden will, baut selbst.
 
 ```sh
 scripts/make-signing-cert.sh   # einmalig: lokales Signier-Zertifikat
-scripts/build-app.sh           # baut build/TapTouch.app
-open build/TapTouch.app
+scripts/install-app.sh         # baut, legt die App nach /Applications und startet sie
 ```
+
+`scripts/build-app.sh` baut nur, nach `build/TapTouch.app`.
 
 Das lokale Zertifikat sorgt dafür, dass die Freigaben einen Neubau
 überstehen (siehe „Sicherheitshinweis zur Signatur“). Ohne es signiert das
@@ -160,8 +162,8 @@ das Fenster nichts, bis es behoben ist.
 
 ```json
 { "kacheln": [
-    { "titel": "Safari", "aktion": "app", "wert": "com.apple.Safari" },
-    { "titel": "Bildschirmfoto", "symbol": "camera.viewfinder", "aktion": "tasten", "wert": "cmd+shift+3" },
+    { "aktion": "app", "wert": "com.apple.Safari" },
+    { "symbol": "camera.viewfinder", "aktion": "tasten", "wert": "cmd+shift+3" },
     { "titel": "Dunkelmodus", "symbol": "moon", "aktion": "kurzbefehl", "wert": "Dunkelmodus umschalten" },
     { "titel": "Wetter", "symbol": "cloud.sun", "aktion": "adresse", "wert": "https://wetter.com" }
 ] }
@@ -173,6 +175,14 @@ das Fenster nichts, bis es behoben ist.
 | `tasten` | Tastenkürzel, z. B. `cmd+shift+5`, `ctrl+up`, `f11`; Zeichen gelten in der aktiven Tastaturbelegung |
 | `kurzbefehl` | Name eines Kurzbefehls aus der Kurzbefehle-App |
 | `adresse` | eine Adresse, die macOS öffnen kann |
+
+`titel` ist optional. Ein eingetragener Titel gilt wörtlich. Ohne Titel
+benennt sich die Kachel selbst: ein Programm mit seinem Namen in der
+Systemsprache, ein bekanntes Tastenkürzel mit einem eingebauten Namen
+(„Bildschirmfoto“ / “Screenshot”), jedes andere als Kürzel (`⌃⌘W`), ein
+Kurzbefehl mit seinem Namen, eine Web-Adresse mit ihrem Rechnernamen.
+Dateien aus Version 1.0 enthalten deutsche Titel; wer die Namen der
+Sprache folgen lassen will, löscht dort `titel`.
 
 `symbol` ist optional und nennt ein Symbol aus Apples Symbolsatz (SF
 Symbols); App-Kacheln zeigen von selbst das Symbol der App. Für Dinge ohne
