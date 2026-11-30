@@ -102,8 +102,4 @@ import Testing
         #expect(pad.region(atX: 0.005, y: 0.95) == .tab(.touchpad))
         #expect(SurfaceLayout(mode: .keys).region(atX: 0.5, y: 0.999) == .tab(.keys))
     }
-
-    @Test func titles() {
-        #expect(SurfaceMode.allCases.map(\.title) == ["Touchpad", "Tastatur", "Steuerung", "Kurzbefehle", "Desktop"])
-    }
 }

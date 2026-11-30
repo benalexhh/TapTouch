@@ -24,16 +24,4 @@ public enum AppStatus: Equatable, Sendable {
         if !accessibilityTrusted { return .accessibilityMissing }
         return enabled ? .active : .disabled
     }
-
-    public var title: String {
-        switch self {
-        case .inputMonitoringMissing: "Freigabe „Eingabeüberwachung“ fehlt"
-        case .tapDisconnected: "Tap nicht angeschlossen"
-        case .displayNotFound: "Tap-Bildschirm nicht gefunden – läuft DisplayLink Manager?"
-        case .displayMirrored: "Tap-Bildschirm ist gespiegelt"
-        case .accessibilityMissing: "Freigabe „Bedienungshilfen“ fehlt"
-        case .disabled: "Touch ausgeschaltet"
-        case .active: "Touch aktiv"
-        }
-    }
 }

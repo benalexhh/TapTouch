@@ -77,11 +77,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let current = status
         switch current {
         case .accessibilityMissing:
-            menu.addItem(item(current.title, #selector(openAccessibilitySettings)))
+            menu.addItem(item(texts.title(for: current), #selector(openAccessibilitySettings)))
         case .inputMonitoringMissing:
-            menu.addItem(item(current.title, #selector(openInputMonitoringSettings)))
+            menu.addItem(item(texts.title(for: current), #selector(openInputMonitoringSettings)))
         default:
-            let line = NSMenuItem(title: current.title, action: nil, keyEquivalent: "")
+            let line = NSMenuItem(title: texts.title(for: current), action: nil, keyEquivalent: "")
             line.isEnabled = false
             menu.addItem(line)
         }

@@ -354,7 +354,7 @@ private struct SurfaceView: View {
                         Capsule()
                             .fill(Color.white.opacity(isPressed ? 0.55 : 0))
                             .frame(width: segment.width - 2 * inset, height: segment.height - 2 * inset)
-                        Text(tab.title)
+                        Text(texts.title(for: tab))
                             .font(.system(size: segment.height * 0.36, weight: isActive ? .semibold : .regular))
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)

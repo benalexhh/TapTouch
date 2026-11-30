@@ -3,16 +3,6 @@ import CoreGraphics
 /// Die Ansichten der Oberfläche, in der Reihenfolge der Leiste.
 public enum SurfaceMode: String, CaseIterable, Sendable {
     case touchpad, keyboard, keys, dashboards, screen
-
-    public var title: String {
-        switch self {
-        case .touchpad: "Touchpad"
-        case .keyboard: "Tastatur"
-        case .keys: "Steuerung"
-        case .dashboards: "Kurzbefehle"
-        case .screen: "Desktop"
-        }
-    }
 }
 
 public enum SurfaceRegion: Equatable, Sendable {
