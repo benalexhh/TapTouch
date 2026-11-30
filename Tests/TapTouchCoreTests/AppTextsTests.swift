@@ -139,4 +139,17 @@ import Testing
         #expect(g.cursorInTextField("Chrome") == "Der Cursor steht in einem Eingabefeld von „Chrome“.")
         #expect(e.cursorInTextField("Chrome") == "The cursor is in a text field of \"Chrome\".")
     }
+
+    @Test func siteFieldTexts() {
+        let g = Texts(language: .german)
+        let e = Texts(language: .english)
+        #expect(g.labelSite == "Webseite")
+        #expect(e.labelSite == "Web Site")
+        #expect(g.siteHint == "Nur auf dieser Webseite zeigen (freiwillig).")
+        #expect(e.siteHint == "Show only on this web site (optional).")
+        #expect(g.siteNotAHost == "Diese Angabe ist kein Rechnername.")
+        #expect(e.siteNotAHost == "This is not a host name.")
+        #expect(g.pageFullForSite(14) == "Für diese Webseite ist die Seite voll (14 Kacheln).")
+        #expect(e.pageFullForSite(14) == "The page is full for this web site (14 tiles).")
+    }
 }

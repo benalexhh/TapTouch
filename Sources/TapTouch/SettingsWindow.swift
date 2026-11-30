@@ -111,13 +111,13 @@ final class SettingsModel: ObservableObject {
 
     /// `expected`: die Programm-Kachel, für die das Blatt geöffnet wurde. Liegt dort inzwischen
     /// etwas anderes, wird nichts geändert. `false`, wenn nichts hinzugefügt wurde.
-    func addMenuCommand(_ path: MenuPath, title: String?, symbol: String?, to expected: ControlTile,
+    func addMenuCommand(_ path: MenuPath, title: String?, symbol: String?, site: String?, to expected: ControlTile,
                         atTile tile: Int) -> Bool {
         controlNote = nil
         var added = false
         edit { document in
             guard document.holds(expected, atTile: tile) else { return }
-            added = document.addMenuCommand(path, title: title, symbol: symbol, toTile: tile)
+            added = document.addMenuCommand(path, title: title, symbol: symbol, site: site, toTile: tile)
         }
         if !added { controlNote = texts.settingsFileChanged }
         return added
@@ -136,17 +136,26 @@ final class SettingsModel: ObservableObject {
     /// `expected`: die Kachel, für die das Blatt geöffnet wurde. Liegt dort inzwischen eine
     /// andere, wird nichts geändert.
     /// `alternates`: die weiteren Namen eines Menübefehls; `nil` lässt sie, wie sie sind.
+    /// `site`: die Webseite der Kachel; `nil` für keine.
     func updateShortcut(_ expected: ControlTile, at index: Int, ofTile tile: Int, title: String?, symbol: String?,
-                        alternates: [String]?) {
+                        alternates: [String]?, site: String?) {
         controlNote = nil
         var found = false
+        var siteRefused = false
         edit { document in
             guard document.holds(expected, at: index, ofTile: tile) else { return }
             found = true
             document.updateShortcut(at: index, ofTile: tile, title: title, symbol: symbol)
             if let alternates { document.setAlternates(alternates, at: index, ofTile: tile) }
+            // Abgelehnt wird die Webseite nur, wenn für sie kein Platz mehr auf der Seite ist.
+            if expected.site != site, !document.setSite(site, at: index, ofTile: tile) { siteRefused = true }
         }
-        if !found { controlNote = texts.settingsFileChanged }
+        if !found {
+            controlNote = texts.settingsFileChanged
+        } else if siteRefused {
+            controlNote = site == nil ? texts.pageCapacity(ControlLayout.maxPageShortcuts)
+                                      : texts.pageFullForSite(ControlLayout.maxPageShortcuts)
+        }
     }
 
     func openFile() {

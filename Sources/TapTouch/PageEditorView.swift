@@ -35,7 +35,6 @@ struct PageEditorView: View {
 
     var body: some View {
         if let tile, case .app(let bundleID) = tile.action {
-            let isFull = tile.shortcuts.count >= ControlLayout.maxPageShortcuts
             VStack(alignment: .leading, spacing: 8) {
                 Text(displayTitle(tile)).font(.headline)
                 if tile.shortcuts.isEmpty {
@@ -54,23 +53,19 @@ struct PageEditorView: View {
                     }
                     .frame(height: 170)
                 }
-                HStack {
-                    Button(texts.addMenuCommand) { adding = AddTarget(tile: tile) }
-                        .disabled(!model.canEditControls || isFull)
-                    if isFull {
-                        Text(texts.pageCapacity(ControlLayout.maxPageShortcuts)).font(.callout).foregroundStyle(.secondary)
-                    }
-                }
+                // Ob noch Platz ist, hängt von der Webseite ab: Das entscheidet das Blatt.
+                Button(texts.addMenuCommand) { adding = AddTarget(tile: tile) }
+                    .disabled(!model.canEditControls)
             }
             .sheet(item: $adding) { target in
-                MenuCommandSheet(bundleID: bundleID, existing: target.tile.shortcuts) { path, title, symbol in
-                    model.addMenuCommand(path, title: title, symbol: symbol, to: target.tile, atTile: tileIndex)
+                MenuCommandSheet(bundleID: bundleID, existing: target.tile.shortcuts) { path, title, symbol, site in
+                    model.addMenuCommand(path, title: title, symbol: symbol, site: site, to: target.tile, atTile: tileIndex)
                 }
             }
             .sheet(item: $editing) { target in
-                ShortcutEditSheet(bundleID: bundleID, tile: target.shortcut) { title, symbol, alternates in
+                ShortcutEditSheet(bundleID: bundleID, tile: target.shortcut) { title, symbol, alternates, site in
                     model.updateShortcut(target.shortcut, at: target.id, ofTile: tileIndex, title: title,
-                                         symbol: symbol, alternates: alternates)
+                                         symbol: symbol, alternates: alternates, site: site)
                 }
             }
             .onChange(of: model.tiles) {
@@ -137,20 +132,22 @@ struct PageEditorView: View {
 /// Name und Symbol einer Kachel ändern; bei einem Menübefehl auch seine weiteren Namen.
 struct ShortcutEditSheet: View {
     let tile: ControlTile
-    /// Titel, Symbol und, bei Menübefehlen, die weiteren Namen.
-    let onSave: (String?, String?, [String]?) -> Void
+    /// Titel, Symbol, bei Menübefehlen die weiteren Namen, und die Webseite.
+    let onSave: (String?, String?, [String]?, String?) -> Void
     @StateObject private var loader: MenuLoader
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
     @State private var symbol: String?
     @State private var alternates: [String]
+    @State private var siteText: String
 
-    init(bundleID: String, tile: ControlTile, onSave: @escaping (String?, String?, [String]?) -> Void) {
+    init(bundleID: String, tile: ControlTile, onSave: @escaping (String?, String?, [String]?, String?) -> Void) {
         self.tile = tile
         self.onSave = onSave
         _loader = StateObject(wrappedValue: MenuLoader(bundleID: bundleID))
         _name = State(initialValue: tile.title ?? "")
         _symbol = State(initialValue: tile.symbol)
+        _siteText = State(initialValue: tile.site ?? "")
         if case .menu(let path) = tile.action {
             _alternates = State(initialValue: path.alternates)
         } else {
@@ -184,6 +181,10 @@ struct ShortcutEditSheet: View {
                 LabeledContent(texts.labelSymbol) {
                     SymbolPicker(symbol: $symbol, fallback: defaultPageSymbol(for: tile))
                 }
+                SiteFieldRow(text: $siteText)
+            }
+            if !SiteField(siteText).isValid {
+                Text(texts.siteNotAHost).font(.callout).foregroundStyle(.orange)
             }
             if menuPath != nil {
                 VStack(alignment: .leading, spacing: 6) {
@@ -221,10 +222,11 @@ struct ShortcutEditSheet: View {
                 Button(texts.cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button(texts.save) {
-                    onSave(name, symbol, menuPath == nil ? nil : alternates)
+                    onSave(name, symbol, menuPath == nil ? nil : alternates, SiteField(siteText).host)
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
+                .disabled(!SiteField(siteText).isValid)
             }
         }
         .padding(20)

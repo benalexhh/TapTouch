@@ -328,4 +328,11 @@ extension Texts {
     public func cursorInTextField(_ name: String) -> String {
         pick("Der Cursor steht in einem Eingabefeld von „\(name)“.", "The cursor is in a text field of \"\(name)\".")
     }
+    public var labelSite: String { pick("Webseite", "Web Site") }
+    public var siteHint: String { pick("Nur auf dieser Webseite zeigen (freiwillig).", "Show only on this web site (optional).") }
+    public var siteNotAHost: String { pick("Diese Angabe ist kein Rechnername.", "This is not a host name.") }
+    public func pageFullForSite(_ limit: Int) -> String {
+        pick("Für diese Webseite ist die Seite voll (\(limit) Kacheln).",
+             "The page is full for this web site (\(limit) tiles).")
+    }
 }

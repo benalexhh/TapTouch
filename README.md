@@ -237,18 +237,39 @@ Sprache gestellt wurde, schickt sie das Kürzel aus `tasten`, falls eines
 eingetragen ist. `auch` nennt weitere Namen für Befehle, die je nach
 Zustand anders heißen („einblenden“ / „ausblenden“).
 
-Gehört ein Kürzel zu einer Webseite (bei YouTube spulen `j` und `l`, in
-der Adressleiste sind es nur Buchstaben), kann es sie mit `seite` nennen:
+#### Kacheln für einzelne Webseiten
+
+Gehört eine Kachel zu einer Webseite (bei YouTube spulen `j` und `l`, in
+der Adressleiste sind es nur Buchstaben), nennt sie die Webseite mit
+`seite`, in der Datei oder im Fenster im Feld „Webseite“:
 
 ```json
 { "titel": "10 s zurück", "symbol": "gobackward.10", "wert": "j", "seite": "youtube.com" }
 ```
 
-Die Kachel zeigt dann das Symbol der Seite klein oben rechts. TapTouch
-holt es einmal direkt von dieser Seite (nur über https, ohne Cookies) und
-legt es unter `~/Library/Application Support/TapTouch/Seiten-Symbole/` ab.
-Wer es auffrischen will, löscht die Datei dort. Das Abzeichen kennzeichnet
-nur; ob die Seite gerade offen ist, prüft TapTouch nicht.
+Eine solche Kachel ist nur zu sehen, solange der aktive Tab zu dieser
+Webseite gehört (`youtube.com` passt auch auf `music.youtube.com`). Sie
+erscheint und verschwindet von selbst, innerhalb etwa einer Sekunde nach
+dem Wechsel. Kacheln ohne `seite` stehen immer vorn und behalten ihren
+Platz; die der Webseite folgen dahinter.
+
+So lassen sich für viele Webseiten eigene Kacheln anlegen: Die Grenze von
+14 gilt für das, was zugleich zu sehen ist, also die Kacheln ohne `seite`
+plus die einer Webseite.
+
+Beim Tippen prüft die Kachel noch einmal frisch. Ist die Webseite nicht
+mehr offen, schickt sie nichts. Steht der Cursor in der Adressleiste,
+schickt ein Kürzel ohne ⌘ oder ⌃ nichts und die Kachel blinkt rot.
+
+Das geht mit Chrome und Safari. In anderen Programmen bleiben Kacheln mit
+`seite` verborgen. Grenze: Steht der Cursor in einem Eingabefeld der
+Webseite selbst (etwa dem Suchfeld von YouTube), erkennt TapTouch das
+nicht.
+
+Die Kachel zeigt das Symbol der Webseite klein oben rechts. TapTouch
+holt es einmal direkt von dieser Webseite (nur über https, ohne Cookies)
+und legt es unter `~/Library/Application Support/TapTouch/Seiten-Symbole/`
+ab. Wer es auffrischen will, löscht die Datei dort.
 
 Eine Kürzel-Kachel schickt ihre Tasten nur, wenn ihr Programm vorn ist.
 Ist es das nicht, holt sie es zuerst nach vorn und wartet höchstens

@@ -64,6 +64,30 @@ final class MenuLoader: ObservableObject {
     }
 }
 
+/// Was im Feld „Webseite“ steht: leer (keine Webseite), ein Rechnername, oder nicht lesbar.
+struct SiteField {
+    /// Der Rechnername, klein und ohne `www.`; `nil`, wenn das Feld leer oder nicht lesbar ist.
+    let host: String?
+    /// `false`: Es steht etwas im Feld, das kein Rechnername ist.
+    let isValid: Bool
+
+    init(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        host = trimmed.isEmpty ? nil : SiteIcon.host(from: trimmed)
+        isValid = trimmed.isEmpty || host != nil
+    }
+}
+
+/// Die Zeile „Webseite“ in den Blättern.
+struct SiteFieldRow: View {
+    @Binding var text: String
+
+    var body: some View {
+        TextField(texts.labelSite, text: $text, prompt: Text(verbatim: "youtube.com"))
+            .help(texts.siteHint)
+    }
+}
+
 /// Was statt der Auswahl erscheint, solange die Menüs nicht da sind.
 struct MenuLoadStatus: View {
     @ObservedObject var loader: MenuLoader
@@ -96,8 +120,8 @@ struct MenuLoadStatus: View {
 struct MenuCommandSheet: View {
     /// Die Kacheln, die schon auf der Seite liegen.
     let existing: [ControlTile]
-    /// `false`, wenn der Befehl nicht hinzugefügt werden konnte.
-    let onAdd: (MenuPath, String?, String?) -> Bool
+    /// Befehl, Titel, Symbol, Webseite. `false`, wenn der Befehl nicht hinzugefügt werden konnte.
+    let onAdd: (MenuPath, String?, String?, String?) -> Bool
     @StateObject private var loader: MenuLoader
     @Environment(\.dismiss) private var dismiss
 
@@ -108,8 +132,9 @@ struct MenuCommandSheet: View {
     /// Der Name wurde von Hand geändert und folgt der Auswahl nicht mehr.
     @State private var nameIsOwn = false
     @State private var symbol: String?
+    @State private var siteText = ""
 
-    init(bundleID: String, existing: [ControlTile], onAdd: @escaping (MenuPath, String?, String?) -> Bool) {
+    init(bundleID: String, existing: [ControlTile], onAdd: @escaping (MenuPath, String?, String?, String?) -> Bool) {
         self.existing = existing
         self.onAdd = onAdd
         _loader = StateObject(wrappedValue: MenuLoader(bundleID: bundleID))
@@ -148,7 +173,9 @@ struct MenuCommandSheet: View {
             return false
         }
     }
-    private var pageIsFull: Bool { existing.count >= ControlLayout.maxPageShortcuts }
+    private var site: SiteField { SiteField(siteText) }
+    /// Für die gewählte Webseite (oder ohne) passt keine Kachel mehr auf die Seite.
+    private var pageIsFull: Bool { site.isValid && !PageView.canAdd(site: site.host, to: existing) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -182,11 +209,16 @@ struct MenuCommandSheet: View {
                     LabeledContent(texts.labelSymbol) {
                         SymbolPicker(symbol: $symbol, fallback: SymbolCatalog.menuDefault)
                     }
+                    SiteFieldRow(text: $siteText)
                 }
                 if isOnPage {
                     Text(texts.commandAlreadyOnPage).font(.callout).foregroundStyle(.orange)
+                } else if !site.isValid {
+                    Text(texts.siteNotAHost).font(.callout).foregroundStyle(.orange)
                 } else if pageIsFull {
-                    Text(texts.pageCapacity(ControlLayout.maxPageShortcuts)).font(.callout).foregroundStyle(.orange)
+                    Text(site.host == nil ? texts.pageCapacity(ControlLayout.maxPageShortcuts)
+                                          : texts.pageFullForSite(ControlLayout.maxPageShortcuts))
+                        .font(.callout).foregroundStyle(.orange)
                 }
             } else {
                 MenuLoadStatus(loader: loader)
@@ -198,7 +230,7 @@ struct MenuCommandSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button(texts.addPrompt) { add() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(chosen == nil || isOnPage || pageIsFull)
+                    .disabled(chosen == nil || isOnPage || pageIsFull || !site.isValid)
             }
         }
         .padding(20)
@@ -244,6 +276,6 @@ struct MenuCommandSheet: View {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         // Gleich dem Befehl: kein eigener Titel, die Kachel heißt von selbst so.
         let title = trimmed.isEmpty || trimmed == chosen.title ? nil : trimmed
-        if onAdd(chosen.path, title, symbol) { dismiss() }
+        if onAdd(chosen.path, title, symbol, site.host) { dismiss() }
     }
 }
