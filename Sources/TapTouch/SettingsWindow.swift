@@ -169,7 +169,7 @@ private struct ControlsTab: View {
                     HStack(spacing: 10) {
                         TileIcon(tile: tile)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(tile.title)
+                            Text(tile.title ?? "")
                             Text(kind(of: tile)).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()

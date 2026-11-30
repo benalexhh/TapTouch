@@ -38,7 +38,7 @@ final class ControlRunner {
             guard config.tiles.indices.contains(index) else { return }
             let tile = config.tiles[index]
             run(tile.action) { [weak self] error in
-                if let error { self?.lastError = "„\(tile.title)“: \(error)" }
+                if let error { self?.lastError = "„\(tile.title ?? "")“: \(error)" }
                 self?.onFeedback?(index, error)
             }
         }

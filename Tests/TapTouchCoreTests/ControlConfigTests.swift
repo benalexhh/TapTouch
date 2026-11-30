@@ -31,7 +31,10 @@ import Testing
 
 @Suite struct ControlConfigTests {
     func parse(_ json: String) -> (config: ControlConfig?, problem: String?) {
-        ControlConfig.parse(Data(json.utf8))
+        ControlConfig.parse(Data(json.utf8), texts: Texts(language: .german))
+    }
+    func english(_ json: String) -> (config: ControlConfig?, problem: String?) {
+        ControlConfig.parse(Data(json.utf8), texts: Texts(language: .english))
     }
 
     func tile(_ fields: String) -> String { "{ \(fields) }" }
@@ -45,13 +48,68 @@ import Testing
         #expect(ControlConfig.default.problems.isEmpty)
     }
 
-    @Test func defaultHasTenTilesInOrder() {
-        #expect(ControlConfig.default.tiles.map(\.title) == [
-            "Finder", "Safari", "Mail", "Kalender", "Systemeinstellungen",
-            "Mission Control", "Schreibtisch zeigen", "Bildschirmfoto", "Bildschirm sperren", "Spotlight",
+    @Test func defaultHasTenTilesWithoutTitles() {
+        let tiles = ControlConfig.default.tiles
+        #expect(tiles.count == 10)
+        #expect(tiles.allSatisfy { $0.title == nil })
+        #expect(!ControlConfig.defaultFileContents.contains("titel"))
+        #expect(tiles.prefix(5).map(\.action) == [
+            .app(bundleID: "com.apple.finder"), .app(bundleID: "com.apple.Safari"), .app(bundleID: "com.apple.mail"),
+            .app(bundleID: "com.apple.iCal"), .app(bundleID: "com.apple.systempreferences"),
         ])
-        #expect(ControlConfig.default.tiles[0].action == .app(bundleID: "com.apple.finder"))
-        #expect(ControlConfig.default.tiles[7].action == .keys(KeyCombo(modifiers: [.command, .shift], key: "3")))
+        #expect(tiles.suffix(5).map(\.symbol) == ["rectangle.3.group", "macwindow", "camera.viewfinder", "lock", "magnifyingglass"])
+        #expect(tiles[7].action == .keys(KeyCombo(modifiers: [.command, .shift], key: "3")))
+    }
+
+    @Test func titleIsOptional() {
+        let config = parse(file([
+            "{ \"aktion\": \"app\", \"wert\": \"com.apple.Safari\" }",
+            "{ \"titel\": \"\", \"aktion\": \"app\", \"wert\": \"com.apple.Safari\" }",
+            "{ \"titel\": \"  \", \"aktion\": \"app\", \"wert\": \"com.apple.Safari\" }",
+            "{ \"titel\": 7, \"aktion\": \"app\", \"wert\": \"com.apple.Safari\" }",
+            "{ \"titel\": \" Mein Rechner \", \"aktion\": \"app\", \"wert\": \"com.apple.Safari\" }",
+        ])).config
+        #expect(config?.problems == [])
+        #expect(config?.tiles.map(\.title) == [nil, nil, nil, nil, "Mein Rechner"])
+    }
+
+    @Test func tileProblemsInBothLanguages() {
+        let tiles = [
+            "3",
+            "{ \"wert\": \"x\" }",
+            "{ \"aktion\": \"app\", \"wert\": 5 }",
+            "{ \"aktion\": \"tasten\", \"wert\": \"cmd+foo\" }",
+            "{ \"aktion\": \"xyz\", \"wert\": \"1\" }",
+            safari,
+        ]
+        #expect(parse(file(tiles)).config?.problems == [
+            "Kachel 1: Der Eintrag ist kein Objekt.",
+            "Kachel 2: „aktion“ fehlt oder ist leer.",
+            "Kachel 3: „wert“ fehlt oder ist kein Text.",
+            "Kachel 4: Tastenkürzel „cmd+foo“ ist nicht lesbar.",
+            "Kachel 5: Aktion „xyz“ ist unbekannt.",
+        ])
+        #expect(english(file(tiles)).config?.problems == [
+            "Tile 1: The entry is not an object.",
+            "Tile 2: \"aktion\" is missing or empty.",
+            "Tile 3: \"wert\" is missing or not text.",
+            "Tile 4: Key combination \"cmd+foo\" cannot be read.",
+            "Tile 5: Action \"xyz\" is unknown.",
+        ])
+    }
+
+    @Test func fileProblemsInBothLanguages() {
+        #expect(parse("[]").problem == "Die oberste Ebene muss ein Objekt mit dem Eintrag „kacheln“ sein.")
+        #expect(english("[]").problem == "The top level must be an object with the entry \"kacheln\".")
+        #expect(parse("{}").problem == "Der Eintrag „kacheln“ fehlt oder ist keine Liste.")
+        #expect(english("{}").problem == "The entry \"kacheln\" is missing or not a list.")
+        #expect(parse("{").problem?.hasPrefix("Die Datei ist kein gültiges JSON (") == true)
+        #expect(english("{").problem?.hasPrefix("The file is not valid JSON (") == true)
+        let broken = "{ \"aktion\": \"xyz\", \"wert\": \"1\" }"
+        #expect(parse(file([broken])).problem == "Keine Kachel ist gültig. Kachel 1: Aktion „xyz“ ist unbekannt.")
+        #expect(english(file([broken])).problem == "No tile is valid. Tile 1: Action \"xyz\" is unknown.")
+        #expect(english(file(Array(repeating: safari, count: 17))).config?.problems
+            == ["More than 15 tiles: only the first 15 are shown."])
     }
 
     @Test func parsesAllFourActionKinds() {
@@ -86,9 +144,9 @@ import Testing
             "3",
             safari,
         ])).config
-        #expect(config?.tiles.count == 1)
-        #expect(config?.problems.count == 4)
-        #expect(config?.problems.first?.hasPrefix("Kachel 1:") == true)
+        #expect(config?.tiles.count == 3)
+        #expect(config?.problems.count == 2)
+        #expect(config?.problems.first?.hasPrefix("Kachel 2:") == true)
         #expect(config?.problems.last?.hasPrefix("Kachel 4:") == true)
     }
 

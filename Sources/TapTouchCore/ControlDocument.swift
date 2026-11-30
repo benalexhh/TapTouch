@@ -19,7 +19,7 @@ public struct ControlDocument {
     /// `nil`, wenn die Datei als Ganzes nicht lesbar ist oder einzelne Kacheln Probleme haben:
     /// Was die App nicht versteht, darf sie nicht überschreiben.
     public init?(data: Data) {
-        guard let config = ControlConfig.parse(data).config, config.problems.isEmpty,
+        guard let config = ControlConfig.parse(data, texts: Texts(language: .english)).config, config.problems.isEmpty,
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let entries = root[Self.listKey] as? [[String: Any]], entries.count == config.tiles.count else {
             return nil

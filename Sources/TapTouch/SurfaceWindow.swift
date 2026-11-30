@@ -161,7 +161,7 @@ final class SurfaceWindowController {
         // Gleiche Kacheln (zweimal dieselbe Aktion mit demselben Titel) über ihre Nummer unterscheiden.
         var seen: [String: Int] = [:]
         model.tiles = runner.config.tiles.map { tile in
-            let key = "\(tile.title)|\(tile.action)"
+            let key = "\(tile.title ?? "")|\(tile.action)"
             seen[key, default: 0] += 1
             let id = "\(key)#\(seen[key] ?? 1)"
             var icon: NSImage?
@@ -169,7 +169,7 @@ final class SurfaceWindowController {
                let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
                 icon = NSWorkspace.shared.icon(forFile: url.path)
             }
-            return TileDisplay(id: id, title: tile.title, icon: icon, symbol: tile.symbol ?? "square.grid.2x2")
+            return TileDisplay(id: id, title: tile.title ?? "", icon: icon, symbol: tile.symbol ?? "square.grid.2x2")
         }
         controller.setControlTileCount(runner.config.tiles.count)
         if runner.config.tiles != shownTiles {

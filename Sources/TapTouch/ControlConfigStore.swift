@@ -65,7 +65,7 @@ final class ControlConfigStore {
             problems = ["Einstellungsdatei nicht lesbar: Die Datei fehlt oder lässt sich nicht öffnen."]
             return
         }
-        let result = ControlConfig.parse(data)
+        let result = ControlConfig.parse(data, texts: texts)
         if let parsed = result.config {
             config = parsed
             problems = parsed.problems

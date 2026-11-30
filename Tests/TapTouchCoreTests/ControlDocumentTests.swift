@@ -54,9 +54,10 @@ import Testing
     @Test func removeAndMove() {
         var d = standard
         d.remove(at: 0)
-        #expect(d.tiles.first?.title == "Safari")
+        #expect(d.tiles.first?.action == .app(bundleID: "com.apple.Safari"))
         d.move(from: 0, to: 2)
-        #expect(d.tiles.prefix(3).map(\.title) == ["Mail", "Kalender", "Safari"])
+        #expect(d.tiles.prefix(3).map(\.action)
+            == [.app(bundleID: "com.apple.mail"), .app(bundleID: "com.apple.iCal"), .app(bundleID: "com.apple.Safari")])
         d.remove(at: 99)
         d.move(from: 99, to: 0)
         d.move(from: 0, to: 99)
@@ -68,7 +69,7 @@ import Testing
         d.addApp(bundleID: "com.apple.Notes", title: "Notizen")
         d.move(from: 10, to: 0)
         d.remove(at: 3)
-        let parsed = ControlConfig.parse(d.fileData())
+        let parsed = ControlConfig.parse(d.fileData(), texts: Texts(language: .german))
         #expect(parsed.config?.tiles == d.tiles)
         #expect(parsed.config?.problems == [])
         #expect(ControlDocument(data: d.fileData())?.tiles == d.tiles)
@@ -117,6 +118,6 @@ import Testing
     }
 
     @Test func emptyDocumentWritesAnEmptyList() {
-        #expect(ControlConfig.parse(document(file([]))!.fileData()).config?.tiles == [])
+        #expect(ControlConfig.parse(document(file([]))!.fileData(), texts: Texts(language: .german)).config?.tiles == [])
     }
 }

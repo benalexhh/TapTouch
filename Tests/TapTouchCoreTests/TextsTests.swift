@@ -22,10 +22,10 @@ import Testing
 
     @Test func englishStatusLines() {
         #expect(english.title(for: AppStatus.tapDisconnected) == "Tap not connected")
-        #expect(english.title(for: AppStatus.inputMonitoringMissing) == "“Input Monitoring” permission is missing")
+        #expect(english.title(for: AppStatus.inputMonitoringMissing) == "\"Input Monitoring\" permission is missing")
         #expect(english.title(for: AppStatus.displayNotFound) == "Tap display not found – is DisplayLink Manager running?")
         #expect(english.title(for: AppStatus.displayMirrored) == "Tap display is mirrored")
-        #expect(english.title(for: AppStatus.accessibilityMissing) == "“Accessibility” permission is missing")
+        #expect(english.title(for: AppStatus.accessibilityMissing) == "\"Accessibility\" permission is missing")
         #expect(english.title(for: AppStatus.disabled) == "Touch off")
         #expect(english.title(for: AppStatus.active) == "Touch active")
     }
