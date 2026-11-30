@@ -194,7 +194,7 @@ final class SurfaceWindowController {
                                    symbol: "chevron.backward")
             model.tiles = [back] + tiles[open].shortcuts.enumerated().map { index, tile in
                 TileDisplay(id: "kürzel|\(bundleID)|\(index)", title: displayTitle(tile), icon: nil,
-                            symbol: tile.symbol ?? "keyboard", badge: tile.site.flatMap(icons.image(for:)))
+                            symbol: tile.symbol ?? defaultPageSymbol(for: tile), badge: tile.site.flatMap(icons.image(for:)))
             }
         } else {
             // Gleiche Kacheln (zweimal dieselbe Aktion mit demselben Titel) über ihre Nummer unterscheiden.

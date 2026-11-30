@@ -283,4 +283,40 @@ extension Texts {
     public func appNotRunning(_ name: String) -> String {
         pick("„\(name)“ läuft nicht.", "\"\(name)\" is not running.")
     }
+
+    // Seite eines Programms im Einstellungsfenster
+    public var addMenuCommand: String { pick("Menübefehl hinzufügen …", "Add Menu Command…") }
+    public var labelMenu: String { pick("Menü", "Menu") }
+    public var labelCommand: String { pick("Befehl", "Command") }
+    public var labelSubmenu: String { pick("Untermenü", "Submenu") }
+    public var labelName: String { pick("Name", "Name") }
+    public var labelSymbol: String { pick("Symbol", "Symbol") }
+    public var noSymbol: String { pick("Kein Symbol", "No Symbol") }
+    public var searchSymbols: String { pick("Symbol suchen", "Search symbols") }
+    public var symbolName: String { pick("Symbolname", "Symbol name") }
+    public var useSymbolName: String { pick("Übernehmen", "Use") }
+    public var chooseMenu: String { pick("Menü wählen", "Choose a menu") }
+    public var chooseCommand: String { pick("Befehl wählen", "Choose a command") }
+    public func launchApp(_ name: String) -> String {
+        pick("\(name) starten",
+             "Launch \(name)")
+    }
+    public func menusNeedRunningApp(_ name: String) -> String {
+        pick("„\(name)“ läuft nicht. Seine Menüs lassen sich nur lesen, wenn es läuft.",
+             "\"\(name)\" is not running. Its menus can only be read while it is running.")
+    }
+    public var readingMenus: String { pick("Die Menüs werden gelesen …", "Reading menus…") }
+    public var commandAlreadyOnPage: String { pick("Dieser Befehl liegt schon auf der Seite.", "This command is already on the page.") }
+    public func pageCapacity(_ limit: Int) -> String {
+        pick("Die Seite fasst \(limit) Kacheln.",
+             "The page holds \(limit) tiles.")
+    }
+    public var editTile: String { pick("Bearbeiten", "Edit") }
+    public var otherNames: String { pick("Weitere Namen", "Other Names") }
+    public var otherNamesHint: String { pick("Manche Befehle heißen je nach Zustand anders. Wähle den anderen Namen, während das Programm ihn zeigt.", "Some commands change their name with their state. Choose the other name while the app shows it.") }
+    public var chooseOtherName: String { pick("Weiteren Namen wählen", "Choose Another Name") }
+    public var pageEmpty: String { pick("Noch keine Kürzel. Füge einen Menübefehl hinzu.", "No key combinations yet. Add a menu command.") }
+    public var save: String { pick("Sichern", "Save") }
+    public var cancel: String { pick("Abbrechen", "Cancel") }
+    public var removeOtherName: String { pick("Namen entfernen", "Remove name") }
 }

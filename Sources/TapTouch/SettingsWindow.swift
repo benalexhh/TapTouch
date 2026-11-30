@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 /// Was das Einstellungsfenster zeigt. Wird bei jeder Änderung von Datei, Auswahl oder
 /// Kurzbefehl-Liste frisch aus den Ablagen gelesen; das Fenster hält keinen eigenen Stand.
-private final class SettingsModel: ObservableObject {
+final class SettingsModel: ObservableObject {
     @Published var tiles: [ControlTile] = []
     /// Leer: Die Datei ist in Ordnung und lässt sich hier ändern.
     @Published var fileProblems: [String] = []
@@ -107,6 +107,33 @@ private final class SettingsModel: ObservableObject {
         edit { $0.move(from: from, to: destination > from ? destination - 1 : destination) }
     }
 
+    // MARK: Seite eines Programms
+
+    /// `false`, wenn nichts hinzugefügt wurde (Seite voll, Befehl schon da, Datei geändert).
+    func addMenuCommand(_ path: MenuPath, title: String?, symbol: String?, toTile tile: Int) -> Bool {
+        controlNote = nil
+        return edit { $0.addMenuCommand(path, title: title, symbol: symbol, toTile: tile) }
+    }
+
+    func removeShortcut(at index: Int, ofTile tile: Int) {
+        controlNote = nil
+        edit { $0.removeShortcut(at: index, ofTile: tile) }
+    }
+
+    func moveShortcut(from: Int, to: Int, ofTile tile: Int) {
+        controlNote = nil
+        edit { $0.moveShortcut(from: from, to: to, ofTile: tile) }
+    }
+
+    /// `alternates`: die weiteren Namen eines Menübefehls; `nil` lässt sie, wie sie sind.
+    func updateShortcut(at index: Int, ofTile tile: Int, title: String?, symbol: String?, alternates: [String]?) {
+        controlNote = nil
+        edit { document in
+            document.updateShortcut(at: index, ofTile: tile, title: title, symbol: symbol)
+            if let alternates { document.setAlternates(alternates, at: index, ofTile: tile) }
+        }
+    }
+
     func openFile() {
         let editor = URL(fileURLWithPath: "/System/Applications/TextEdit.app")
         NSWorkspace.shared.open([controlStore.fileURL], withApplicationAt: editor,
@@ -147,12 +174,21 @@ private struct SettingsView: View {
                 .tabItem { Label(texts.title(for: SurfaceMode.dashboards), systemImage: "bolt") }
         }
         .padding()
-        .frame(width: 520, height: 500)
+        .frame(width: 560, height: 720)
     }
 }
 
 private struct ControlsTab: View {
     @ObservedObject var model: SettingsModel
+    /// Die gewählte Kachel; bei einem Programm erscheint darunter seine Seite.
+    @State private var selection: Int?
+
+    /// Die gewählte Kachel, wenn sie ein Programm ist.
+    private var selectedApp: Int? {
+        guard let selection, model.tiles.indices.contains(selection),
+              case .app = model.tiles[selection].action else { return nil }
+        return selection
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -164,7 +200,7 @@ private struct ControlsTab: View {
                     ForEach(model.fileProblems, id: \.self) { Text($0).font(.callout).foregroundStyle(.secondary) }
                 }
             }
-            List {
+            List(selection: $selection) {
                 ForEach(Array(model.tiles.enumerated()), id: \.offset) { index, tile in
                     HStack(spacing: 10) {
                         TileIcon(tile: tile)
@@ -174,6 +210,8 @@ private struct ControlsTab: View {
                         }
                         Spacer()
                         Button {
+                            // Die Stellen verschieben sich: Die Auswahl gälte sonst einer anderen Kachel.
+                            selection = nil
                             model.removeTile(at: index)
                         } label: {
                             Image(systemName: "minus.circle")
@@ -182,8 +220,12 @@ private struct ControlsTab: View {
                         .help(texts.removeTile)
                         .disabled(!model.canEditControls)
                     }
+                    .tag(index)
                 }
-                .onMove { model.moveTile(from: $0, to: $1) }
+                .onMove {
+                    selection = nil
+                    model.moveTile(from: $0, to: $1)
+                }
                 .moveDisabled(!model.canEditControls)
             }
             if let problem = model.saveProblem {
@@ -191,6 +233,11 @@ private struct ControlsTab: View {
             }
             if let note = model.controlNote {
                 Text(note).font(.callout).foregroundStyle(.secondary)
+            }
+            if let selectedApp {
+                Divider()
+                PageEditorView(model: model, tileIndex: selectedApp)
+                Divider()
             }
             HStack {
                 Button(texts.addApp) { chooseApps() }

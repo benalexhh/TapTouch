@@ -212,6 +212,31 @@ Datei. Die obere Zeile (Lautstärke, Helligkeit, Wiedergabe) bleibt. Die
 Seite bleibt offen, bis „Zurück“ getippt wird. Auf einer Programm-Seite
 gibt es nur Tastenkürzel; `aktion` darf dort fehlen.
 
+#### Menübefehle
+
+Statt eines Tastenkürzels kann eine Kachel einen Befehl aus der Menüleiste
+des Programms auslösen. Am einfachsten im Fenster: Menü → „Einstellungen …“
+→ „Steuerung“, das Programm auswählen, „Menübefehl hinzufügen …“. Dort
+wählst du erst das Menü, dann den Befehl, dazu Name und Symbol. Das
+Programm muss dafür laufen. In derselben Ansicht lassen sich die Kacheln
+der Seite umsortieren, umbenennen und entfernen.
+
+In der Datei sieht das so aus:
+
+```json
+{ "titel": "Stumm", "symbol": "speaker.slash", "aktion": "menü",
+  "wert": ["Tab", "Website stummschalten"], "auch": ["Stummschaltung der Website aufheben"] },
+{ "aktion": "menü", "wert": ["Datei", "Neuer Tab"], "tasten": "cmd+t" }
+```
+
+`wert` nennt Menü und Befehl (bei einem Untermenü drei Namen), genau so,
+wie das Programm sie zeigt. Die Kachel löst diesen Befehl direkt aus,
+auch wenn er kein Tastenkürzel hat. Ist er gerade ausgegraut, blinkt sie
+rot. Findet sie ihn nicht mehr, etwa weil das Programm auf eine andere
+Sprache gestellt wurde, schickt sie das Kürzel aus `tasten`, falls eines
+eingetragen ist. `auch` nennt weitere Namen für Befehle, die je nach
+Zustand anders heißen („einblenden“ / „ausblenden“).
+
 Gehört ein Kürzel zu einer Webseite (bei YouTube spulen `j` und `l`, in
 der Adressleiste sind es nur Buchstaben), kann es sie mit `seite` nennen:
 

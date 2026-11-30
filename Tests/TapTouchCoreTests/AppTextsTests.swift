@@ -96,4 +96,40 @@ import Testing
         #expect(g.appNotRunning("Chrome") == "„Chrome“ läuft nicht.")
         #expect(e.appNotRunning("Chrome") == "\"Chrome\" is not running.")
     }
+
+    @Test func pageEditorTexts() {
+        let g = Texts(language: .german)
+        let e = Texts(language: .english)
+        let rows: [(String, String, String, String)] = [
+            (g.addMenuCommand, e.addMenuCommand, "Menübefehl hinzufügen …", "Add Menu Command…"),
+            (g.labelMenu, e.labelMenu, "Menü", "Menu"),
+            (g.labelCommand, e.labelCommand, "Befehl", "Command"),
+            (g.labelSubmenu, e.labelSubmenu, "Untermenü", "Submenu"),
+            (g.labelName, e.labelName, "Name", "Name"),
+            (g.labelSymbol, e.labelSymbol, "Symbol", "Symbol"),
+            (g.noSymbol, e.noSymbol, "Kein Symbol", "No Symbol"),
+            (g.searchSymbols, e.searchSymbols, "Symbol suchen", "Search symbols"),
+            (g.symbolName, e.symbolName, "Symbolname", "Symbol name"),
+            (g.useSymbolName, e.useSymbolName, "Übernehmen", "Use"),
+            (g.chooseMenu, e.chooseMenu, "Menü wählen", "Choose a menu"),
+            (g.chooseCommand, e.chooseCommand, "Befehl wählen", "Choose a command"),
+            (g.launchApp("Chrome"), e.launchApp("Chrome"), "Chrome starten", "Launch Chrome"),
+            (g.menusNeedRunningApp("Chrome"), e.menusNeedRunningApp("Chrome"), "„Chrome“ läuft nicht. Seine Menüs lassen sich nur lesen, wenn es läuft.", "\"Chrome\" is not running. Its menus can only be read while it is running."),
+            (g.readingMenus, e.readingMenus, "Die Menüs werden gelesen …", "Reading menus…"),
+            (g.commandAlreadyOnPage, e.commandAlreadyOnPage, "Dieser Befehl liegt schon auf der Seite.", "This command is already on the page."),
+            (g.pageCapacity(14), e.pageCapacity(14), "Die Seite fasst 14 Kacheln.", "The page holds 14 tiles."),
+            (g.editTile, e.editTile, "Bearbeiten", "Edit"),
+            (g.otherNames, e.otherNames, "Weitere Namen", "Other Names"),
+            (g.otherNamesHint, e.otherNamesHint, "Manche Befehle heißen je nach Zustand anders. Wähle den anderen Namen, während das Programm ihn zeigt.", "Some commands change their name with their state. Choose the other name while the app shows it."),
+            (g.chooseOtherName, e.chooseOtherName, "Weiteren Namen wählen", "Choose Another Name"),
+            (g.pageEmpty, e.pageEmpty, "Noch keine Kürzel. Füge einen Menübefehl hinzu.", "No key combinations yet. Add a menu command."),
+            (g.save, e.save, "Sichern", "Save"),
+            (g.cancel, e.cancel, "Abbrechen", "Cancel"),
+            (g.removeOtherName, e.removeOtherName, "Namen entfernen", "Remove name"),
+        ]
+        for (german, english, expectedGerman, expectedEnglish) in rows {
+            #expect(german == expectedGerman)
+            #expect(english == expectedEnglish)
+        }
+    }
 }
