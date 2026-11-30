@@ -214,6 +214,12 @@ Ziehen umordnen.
   Tastatur. Entsperren geht nur mit der eingebauten Tastatur oder Touch ID.
 - Solange TapTouch läuft, kann kein anderes Programm den Touch-Controller
   mitlesen (die App öffnet ihn exklusiv).
+- Nach einem Neustart oder Einschalten des Mac meldet sich das Tap unter
+  Umständen nicht am USB an: Der Bildschirm bleibt schwarz, auch
+  DisplayLink sieht kein Gerät. Dann das USB-C-Kabel am Mac abziehen und
+  wieder anstecken. Das Netzteil des Tap zu ziehen hilft nicht. TapTouch
+  kann das nicht beheben; ein Programm darf einen USB-Anschluss nicht neu
+  anstoßen.
 - Kein Pinch-Zoom, kein Hochformat, keine anderen Touch-Bildschirme.
 - Ist der Tap-Bildschirm gespiegelt, ist Touch aus.
 
