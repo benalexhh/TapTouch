@@ -141,7 +141,7 @@ extension Texts {
 extension Texts {
     public var menuShowSurface: String { pick("Oberfläche zeigen", "Show Surface") }
     public var menuTouchOn: String { pick("Touch einschalten", "Enable Touch") }
-    public var menuPointerReturns: String { pick("Zeiger springt zurück", "Pointer Jumps Back") }
+    public var menuPointerReturns: String { pick("Zeiger springt zurück", "Return Pointer") }
     public var menuChooseDisplay: String { pick("Bildschirm wählen", "Choose Display") }
     public var menuNoExternalDisplay: String { pick("Kein externer Bildschirm", "No External Display") }
     public var menuSettings: String { pick("Einstellungen …", "Settings…") }
@@ -151,10 +151,10 @@ extension Texts {
         pick("Letzter Fehler: \(value)",
              "Last error: \(value)")
     }
-    public var menuLaunchAtLogin: String { pick("Bei Anmeldung starten", "Launch at Login") }
+    public var menuLaunchAtLogin: String { pick("Bei Anmeldung starten", "Open at Login") }
     public var menuQuit: String { pick("TapTouch beenden", "Quit TapTouch") }
-    public var launchAtLoginFailed: String { pick("„Bei Anmeldung starten“ ließ sich nicht ändern", "\"Launch at Login\" could not be changed") }
-    public var settingsWindowTitle: String { pick("TapTouch – Einstellungen", "TapTouch – Settings") }
+    public var launchAtLoginFailed: String { pick("„Bei Anmeldung starten“ ließ sich nicht ändern", "\"Open at Login\" could not be changed") }
+    public var settingsWindowTitle: String { pick("TapTouch – Einstellungen", "TapTouch Settings") }
     public var settingsFileUnreadableNow: String { pick("Die Einstellungsdatei lässt sich gerade nicht lesen.", "The settings file cannot be read right now.") }
     public var settingsFileChanged: String { pick("Die Datei wurde inzwischen geändert. Bitte noch einmal versuchen.", "The file has changed in the meantime. Please try again.") }
     public func appHasNoIdentifier(_ value: String) -> String {
@@ -167,7 +167,7 @@ extension Texts {
     }
     public func appDoesNotFit(_ value: String, limit: Int) -> String {
         pick("„\(value)“ passt nicht mehr: Die Steuerung fasst \(limit) Kacheln.",
-             "\"\(value)\" no longer fits: Control holds \(limit) tiles.")
+             "\"\(value)\" doesn't fit: Control holds \(limit) tiles.")
     }
     public var settingsFileHasProblem: String { pick("Die Einstellungsdatei hat ein Problem. Bis es behoben ist, lässt sich hier nichts ändern.", "The settings file has a problem. Nothing can be changed here until it is fixed.") }
     public var removeTile: String { pick("Kachel entfernen", "Remove tile") }
