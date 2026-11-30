@@ -68,6 +68,8 @@ final class SurfaceWindowController {
     private var shownTiles: [ControlTile] = []
     /// Die Seite, die gerade gezeichnet wird.
     private var shownPages = ControlPages()
+    /// Symbole von Webseiten für die Abzeichen der Kürzel-Kacheln.
+    private let icons = SiteIconStore()
 
     init(controller: SurfaceController, runner: ControlRunner, dashStore: DashStore) {
         self.controller = controller
@@ -83,6 +85,8 @@ final class SurfaceWindowController {
             self.model.runningDash = self.runner.runningShortcuts
         }
         dashStore.observe { [weak self] in self?.reloadDash() }
+        // Ein Symbol ist angekommen: nur die Kacheln neu zeichnen, keinen Finger abbrechen.
+        icons.onChange = { [weak self] in self?.buildTiles() }
         refreshVolume()
         reloadTiles()
         reloadDash()
@@ -163,13 +167,34 @@ final class SurfaceWindowController {
         // Nach jedem Speichern meldet auch die Datei-Überwachung noch einmal: Ohne Änderung
         // nichts neu aufbauen, sonst würden alle Kacheln neu gezeichnet.
         guard tiles != shownTiles || pages != shownPages || model.tiles.count != slots else { return }
+        if tiles != shownTiles {
+            // Die Datei hat sich geändert: Seiten, deren Symbol nicht kam, dürfen es neu versuchen.
+            icons.retryFailed()
+        }
+        buildTiles()
+        icons.request(Set(tiles.flatMap(\.shortcuts).compactMap(\.site)))
+        if pages != shownPages {
+            // Rückmeldungen gehören zu Plätzen der alten Seite.
+            model.failedTiles = []
+            model.flashingTiles = []
+        }
+        shownTiles = tiles
+        shownPages = pages
+        // Ein Finger, der gerade auf einer Kachel liegt oder eine zieht, tut nichts mehr.
+        controller.controlTilesChanged()
+    }
+
+    /// Baut die Kacheln der Ansicht aus Belegung und offener Seite.
+    private func buildTiles() {
+        let tiles = runner.config.tiles
+        let pages = runner.pages
         if let open = pages.openTile(in: tiles), case .app(let bundleID) = tiles[open].action {
             // Seite eines Programms: Zurück, dann seine Kürzel in der Reihenfolge der Datei.
             let back = TileDisplay(id: "zurück|\(bundleID)", title: displayTitle(tiles[open]), icon: nil,
                                    symbol: "chevron.backward")
             model.tiles = [back] + tiles[open].shortcuts.enumerated().map { index, tile in
                 TileDisplay(id: "kürzel|\(bundleID)|\(index)", title: displayTitle(tile), icon: nil,
-                            symbol: tile.symbol ?? "keyboard")
+                            symbol: tile.symbol ?? "keyboard", badge: tile.site.flatMap(icons.image(for:)))
             }
         } else {
             // Gleiche Kacheln (zweimal dieselbe Aktion mit demselben Titel) über ihre Nummer unterscheiden.
@@ -186,15 +211,6 @@ final class SurfaceWindowController {
                 return TileDisplay(id: id, title: displayTitle(tile), icon: icon, symbol: tile.symbol ?? "square.grid.2x2")
             }
         }
-        if pages != shownPages {
-            // Rückmeldungen gehören zu Plätzen der alten Seite.
-            model.failedTiles = []
-            model.flashingTiles = []
-        }
-        shownTiles = tiles
-        shownPages = pages
-        // Ein Finger, der gerade auf einer Kachel liegt oder eine zieht, tut nichts mehr.
-        controller.controlTilesChanged()
     }
 
     /// Die Kacheln von Dash haben sich geändert.

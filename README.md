@@ -212,6 +212,19 @@ Datei. Die obere Zeile (Lautstärke, Helligkeit, Wiedergabe) bleibt. Die
 Seite bleibt offen, bis „Zurück“ getippt wird. Auf einer Programm-Seite
 gibt es nur Tastenkürzel; `aktion` darf dort fehlen.
 
+Gehört ein Kürzel zu einer Webseite (bei YouTube spulen `j` und `l`, in
+der Adressleiste sind es nur Buchstaben), kann es sie mit `seite` nennen:
+
+```json
+{ "titel": "10 s zurück", "symbol": "gobackward.10", "wert": "j", "seite": "youtube.com" }
+```
+
+Die Kachel zeigt dann das Symbol der Seite klein oben rechts. TapTouch
+holt es einmal direkt von dieser Seite (nur über https, ohne Cookies) und
+legt es unter `~/Library/Application Support/TapTouch/Seiten-Symbole/` ab.
+Wer es auffrischen will, löscht die Datei dort. Das Abzeichen kennzeichnet
+nur; ob die Seite gerade offen ist, prüft TapTouch nicht.
+
 Eine Kürzel-Kachel schickt ihre Tasten nur, wenn ihr Programm vorn ist.
 Ist es das nicht, holt sie es zuerst nach vorn und wartet höchstens
 3 Sekunden. Geprüft wird das vorderste Programm: Liegt darüber ein

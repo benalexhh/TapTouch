@@ -11,6 +11,8 @@ struct TileDisplay: Identifiable {
     let icon: NSImage?
     /// Sonst ein Symbol aus Apples Symbolsatz.
     let symbol: String
+    /// Das Symbol der Webseite, zu der ein Kürzel gehört: klein oben rechts.
+    var badge: NSImage?
 }
 
 /// Eine Glas-Kachel, wie Steuerung und Dash sie zeichnen.
@@ -53,6 +55,16 @@ struct GlassTile: View {
             .foregroundStyle(.primary)
         }
         .frame(width: frame.width, height: frame.height)
+        .overlay(alignment: .topTrailing) {
+            if let badge = tile.badge {
+                Image(nsImage: badge)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: frame.height * 0.2, height: frame.height * 0.2)
+                    .clipShape(RoundedRectangle(cornerRadius: frame.height * 0.045))
+                    .padding(frame.height * 0.08)
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: corner))
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: corner))
         .scaleEffect(isLifted ? 1.1 : (isPressed ? 0.95 : 1))
