@@ -79,3 +79,40 @@ extension Texts {
         pick("Aktion „\(kind)“ ist unbekannt.", "Action \"\(kind)\" is unknown.")
     }
 }
+
+// MARK: Namen für Tastenkürzel
+
+extension Texts {
+    /// Der eingebaute Name eines bekannten Kürzels.
+    public func name(for combo: KeyCombo) -> String? {
+        switch (combo.modifiers, combo.key) {
+        case ([.control], "up"): pick("Mission Control", "Mission Control")
+        case ([], "f11"): pick("Schreibtisch zeigen", "Show Desktop")
+        case ([.command, .shift], "3"): pick("Bildschirmfoto", "Screenshot")
+        case ([.command, .shift], "4"): pick("Bildschirmfoto (Ausschnitt)", "Screenshot (Selection)")
+        case ([.command, .shift], "5"): pick("Bildschirmfoto-Werkzeug", "Screenshot Tool")
+        case ([.control, .command], "q"): pick("Bildschirm sperren", "Lock Screen")
+        case ([.command], "space"): pick("Spotlight", "Spotlight")
+        default: nil
+        }
+    }
+
+    /// Das Kürzel in Mac-Schreibweise, z. B. `⌃⌘Q`.
+    public func notation(for combo: KeyCombo) -> String {
+        let order: [(KeyModifier, String)] = [(.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")]
+        let modifiers = order.filter { combo.modifiers.contains($0.0) }.map(\.1).joined()
+        let key: String = switch combo.key {
+        case "space": pick("Leertaste", "Space")
+        case "return": "↩"
+        case "tab": "⇥"
+        case "delete": "⌫"
+        case "esc": "esc"
+        case "up": "↑"
+        case "down": "↓"
+        case "left": "←"
+        case "right": "→"
+        default: combo.key.uppercased()
+        }
+        return modifiers + key
+    }
+}
