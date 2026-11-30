@@ -66,6 +66,8 @@ final class SurfaceWindowController {
     private let dashStore: DashStore
     /// Die Belegung, die gerade gezeichnet wird.
     private var shownTiles: [ControlTile] = []
+    /// Die Seite, die gerade gezeichnet wird.
+    private var shownPages = ControlPages()
 
     init(controller: SurfaceController, runner: ControlRunner, dashStore: DashStore) {
         self.controller = controller
@@ -152,31 +154,47 @@ final class SurfaceWindowController {
         }
     }
 
-    /// Die Belegung der Kacheln hat sich geändert.
+    /// Die Belegung der Kacheln oder die offene Seite hat sich geändert.
     func reloadTiles() {
+        let tiles = runner.config.tiles
+        let pages = runner.pages
+        let slots = pages.slotCount(in: tiles)
+        controller.setControlTileCount(slots)
         // Nach jedem Speichern meldet auch die Datei-Überwachung noch einmal: Ohne Änderung
         // nichts neu aufbauen, sonst würden alle Kacheln neu gezeichnet.
-        controller.setControlTileCount(runner.config.tiles.count)
-        guard runner.config.tiles != shownTiles || model.tiles.count != shownTiles.count else { return }
-        // Gleiche Kacheln (zweimal dieselbe Aktion mit demselben Titel) über ihre Nummer unterscheiden.
-        var seen: [String: Int] = [:]
-        model.tiles = runner.config.tiles.map { tile in
-            let key = "\(tile.title ?? "")|\(tile.action)"
-            seen[key, default: 0] += 1
-            let id = "\(key)#\(seen[key] ?? 1)"
-            var icon: NSImage?
-            if case .app(let bundleID) = tile.action,
-               let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
-                icon = NSWorkspace.shared.icon(forFile: url.path)
+        guard tiles != shownTiles || pages != shownPages || model.tiles.count != slots else { return }
+        if let open = pages.openTile(in: tiles), case .app(let bundleID) = tiles[open].action {
+            // Seite eines Programms: Zurück, dann seine Kürzel in der Reihenfolge der Datei.
+            let back = TileDisplay(id: "zurück|\(bundleID)", title: displayTitle(tiles[open]), icon: nil,
+                                   symbol: "chevron.backward")
+            model.tiles = [back] + tiles[open].shortcuts.enumerated().map { index, tile in
+                TileDisplay(id: "kürzel|\(bundleID)|\(index)", title: displayTitle(tile), icon: nil,
+                            symbol: tile.symbol ?? "keyboard")
             }
-            return TileDisplay(id: id, title: displayTitle(tile), icon: icon, symbol: tile.symbol ?? "square.grid.2x2")
+        } else {
+            // Gleiche Kacheln (zweimal dieselbe Aktion mit demselben Titel) über ihre Nummer unterscheiden.
+            var seen: [String: Int] = [:]
+            model.tiles = tiles.map { tile in
+                let key = "\(tile.title ?? "")|\(tile.action)"
+                seen[key, default: 0] += 1
+                let id = "\(key)#\(seen[key] ?? 1)"
+                var icon: NSImage?
+                if case .app(let bundleID) = tile.action,
+                   let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+                    icon = NSWorkspace.shared.icon(forFile: url.path)
+                }
+                return TileDisplay(id: id, title: displayTitle(tile), icon: icon, symbol: tile.symbol ?? "square.grid.2x2")
+            }
         }
-        controller.setControlTileCount(runner.config.tiles.count)
-        if runner.config.tiles != shownTiles {
-            shownTiles = runner.config.tiles
-            // Ein Finger, der gerade auf einer Kachel liegt oder eine zieht, tut nichts mehr.
-            controller.controlTilesChanged()
+        if pages != shownPages {
+            // Rückmeldungen gehören zu Plätzen der alten Seite.
+            model.failedTiles = []
+            model.flashingTiles = []
         }
+        shownTiles = tiles
+        shownPages = pages
+        // Ein Finger, der gerade auf einer Kachel liegt oder eine zieht, tut nichts mehr.
+        controller.controlTilesChanged()
     }
 
     /// Die Kacheln von Dash haben sich geändert.

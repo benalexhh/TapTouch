@@ -173,7 +173,7 @@ extension Texts {
              "Control holds \(value) tiles.")
     }
     public var openFile: String { pick("Datei öffnen", "Open File") }
-    public var controlsHint: String { pick("Kacheln lassen sich durch Ziehen umsortieren. Tastenkürzel, Adressen und Kurzbefehle trägst du in der Datei ein.", "Drag tiles to reorder them. Key combinations, addresses and shortcuts are entered in the file.") }
+    public var controlsHint: String { pick("Kacheln lassen sich durch Ziehen umsortieren. Tastenkürzel, Adressen und Kurzbefehle trägst du in der Datei ein. Tastenkürzel je Programm stehen im Eintrag des Programms unter „kacheln“.", "Drag tiles to reorder them. Key combinations, addresses and shortcuts are entered in the file. Key combinations per app go in the app's entry under \"kacheln\".") }
     public var kindApp: String { pick("Programm", "App") }
     public var kindKeys: String { pick("Tastenkürzel", "Key combination") }
     public var kindShortcut: String { pick("Kurzbefehl", "Shortcut") }
@@ -250,4 +250,12 @@ extension Texts {
     public var unknownError: String { pick("unbekannter Fehler", "unknown error") }
     public var noShortcutsShown: String { pick("Keine Kurzbefehle eingeblendet", "No shortcuts shown") }
     public var chooseInSettings: String { pick("Im Menü unter „Einstellungen“ auswählen.", "Choose them under \"Settings\" in the menu.") }
+
+    // Programm-Seiten
+    public func appNotInFront(_ name: String) -> String {
+        pick("„\(name)“ ist nicht nach vorn gekommen.", "\"\(name)\" did not come to the front.")
+    }
+    public func kindAppWithShortcuts(_ count: Int) -> String {
+        pick("Programm · \(count) Kürzel", "App · \(count) key combination\(count == 1 ? "" : "s")")
+    }
 }

@@ -30,7 +30,7 @@ import Testing
             (g.addApp, e.addApp, "Programm hinzufügen …", "Add App…"),
             (g.controlsCapacity(15), e.controlsCapacity(15), "Die Steuerung fasst 15 Kacheln.", "Control holds 15 tiles."),
             (g.openFile, e.openFile, "Datei öffnen", "Open File"),
-            (g.controlsHint, e.controlsHint, "Kacheln lassen sich durch Ziehen umsortieren. Tastenkürzel, Adressen und Kurzbefehle trägst du in der Datei ein.", "Drag tiles to reorder them. Key combinations, addresses and shortcuts are entered in the file."),
+            (g.controlsHint, e.controlsHint, "Kacheln lassen sich durch Ziehen umsortieren. Tastenkürzel, Adressen und Kurzbefehle trägst du in der Datei ein. Tastenkürzel je Programm stehen im Eintrag des Programms unter „kacheln“.", "Drag tiles to reorder them. Key combinations, addresses and shortcuts are entered in the file. Key combinations per app go in the app's entry under \"kacheln\"."),
             (g.kindApp, e.kindApp, "Programm", "App"),
             (g.kindKeys, e.kindKeys, "Tastenkürzel", "Key combination"),
             (g.kindShortcut, e.kindShortcut, "Kurzbefehl", "Shortcut"),
@@ -71,5 +71,16 @@ import Testing
             #expect(german == expectedGerman)
             #expect(english == expectedEnglish)
         }
+    }
+
+    @Test func appPageTexts() {
+        let g = Texts(language: .german)
+        let e = Texts(language: .english)
+        #expect(g.appNotInFront("Chrome") == "„Chrome“ ist nicht nach vorn gekommen.")
+        #expect(e.appNotInFront("Chrome") == "\"Chrome\" did not come to the front.")
+        #expect(g.kindAppWithShortcuts(3) == "Programm · 3 Kürzel")
+        #expect(g.kindAppWithShortcuts(1) == "Programm · 1 Kürzel")
+        #expect(e.kindAppWithShortcuts(3) == "App · 3 key combinations")
+        #expect(e.kindAppWithShortcuts(1) == "App · 1 key combination")
     }
 }

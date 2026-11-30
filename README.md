@@ -189,6 +189,38 @@ Symbols); App-Kacheln zeigen von selbst das Symbol der App. Für Dinge ohne
 eigenen Schalter (Fokus, Dunkelmodus, Bluetooth, Hausgeräte) legst du in
 der Kurzbefehle-App einen Kurzbefehl an und nennst ihn in einer Kachel.
 
+### Programm-Seiten
+
+Eine Programm-Kachel kann eine eigene Seite mit Tastenkürzeln haben.
+Dazu bekommt ihr Eintrag eine Liste `kacheln`:
+
+```json
+{ "aktion": "app", "wert": "com.google.Chrome", "kacheln": [
+    { "titel": "10 s zurück", "symbol": "gobackward.10", "wert": "j" },
+    { "titel": "10 s vor", "symbol": "goforward.10", "wert": "l" },
+    { "titel": "Neuer Tab", "symbol": "plus.square", "wert": "cmd+t" }
+] },
+{ "aktion": "app", "wert": "com.apple.finder", "kacheln": [
+    { "titel": "Neues Fenster", "symbol": "macwindow.badge.plus", "wert": "cmd+n" },
+    { "titel": "Gehe zu Ordner", "symbol": "folder", "wert": "cmd+shift+g" }
+] }
+```
+
+Tippen auf die Kachel holt das Programm nach vorn und zeigt seine Seite:
+oben links „Zurück“, danach bis zu 14 Kürzel in der Reihenfolge der
+Datei. Die obere Zeile (Lautstärke, Helligkeit, Wiedergabe) bleibt. Die
+Seite bleibt offen, bis „Zurück“ getippt wird. Auf einer Programm-Seite
+gibt es nur Tastenkürzel; `aktion` darf dort fehlen.
+
+Eine Kürzel-Kachel schickt ihre Tasten nur, wenn ihr Programm vorn ist.
+Ist es das nicht, holt sie es zuerst nach vorn und wartet höchstens
+3 Sekunden. Geprüft wird das vorderste Programm: Liegt darüber ein
+Eingabefeld von Spotlight oder einem Starter, landet die Taste dort.
+
+Hat ein Menübefehl kein Tastenkürzel, lässt sich in den
+Systemeinstellungen unter Tastatur → Tastaturkurzbefehle →
+App-Kurzbefehle eines vergeben und hier eintragen.
+
 Eine Kachel löst nur aus, wenn der Finger auf ihr aufsetzt und abhebt,
 höchstens 0,8 Sekunden aufliegt und kein zweiter Finger im Kachel-Raster
 liegt. Schlägt eine Aktion fehl, blinkt die Kachel rot. Ist die Datei

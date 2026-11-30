@@ -210,7 +210,7 @@ private struct ControlsTab: View {
 
     private func kind(of tile: ControlTile) -> String {
         switch tile.action {
-        case .app: texts.kindApp
+        case .app: tile.hasPage ? texts.kindAppWithShortcuts(tile.shortcuts.count) : texts.kindApp
         case .keys: texts.kindKeys
         case .shortcut: texts.kindShortcut
         case .address: texts.kindAddress

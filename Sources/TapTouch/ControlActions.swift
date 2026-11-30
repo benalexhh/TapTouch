@@ -5,7 +5,22 @@ import TapTouchCore
 final class ControlRunner {
     let volume = VolumeControl()
     /// Die aktuelle Belegung der Kacheln.
-    var config: ControlConfig = .default
+    var config: ControlConfig = .default {
+        didSet {
+            // Die Kachel der offenen Seite ist weg oder hat keine Kürzel mehr: Seite schließen.
+            if pages.sync(with: config.tiles) { cancelPendingKeys() }
+        }
+    }
+    /// Welche Seite die Steuerung zeigt: die normalen Kacheln oder die Kürzel eines Programms.
+    private(set) var pages = ControlPages()
+    /// Eine Programm-Seite wurde geöffnet oder mit „Zurück“ verlassen.
+    var onPageChange: (() -> Void)?
+    /// Hält Tasten zurück, bis ihr Programm vorn ist.
+    private var gate = AppKeyGate()
+    private var gateTimer: Timer?
+    private var activationObserver: NSObjectProtocol?
+    /// Der Platz der Kachel, deren Tasten gerade warten; für die Rückmeldung.
+    private var waitingSlot: Int?
     /// Eine Kachel wurde ausgelöst: Index und, bei Fehlschlag, der Grund.
     var onFeedback: ((Int, String?) -> Void)?
     /// Der letzte Fehlschlag, für das Menü.
@@ -33,15 +48,120 @@ final class ControlRunner {
         case .mediaKey(let key):
             MediaKeySender.send(key)
         case .tileMoved(let from, let to):
+            // Auf einer Programm-Seite gibt es kein Verschieben.
+            guard pages.openTile(in: config.tiles) == nil else { return }
             onTileMoved?(from, to)
-        case .tileTriggered(let index):
-            guard config.tiles.indices.contains(index) else { return }
+        case .tileTriggered(let slot):
+            trigger(slot: slot)
+        }
+    }
+
+    /// Ein Platz im Raster wurde getippt. Was dort liegt, hängt von der offenen Seite ab.
+    private func trigger(slot: Int) {
+        guard let tap = pages.tap(slot: slot, in: config.tiles) else { return }
+        switch tap {
+        case .tile(let index):
             let tile = config.tiles[index]
+            let shown = pages
             run(tile.action) { [weak self] error in
+                guard let self else { return }
+                if let error { self.lastError = texts.tileError(title: displayTitle(tile), reason: error) }
+                // Die Rückmeldung gehört zu dem Platz auf der Seite, die beim Tippen zu sehen war.
+                if self.pages == shown { self.onFeedback?(slot, error) }
+            }
+        case .openPage(let index, let bundleID):
+            let tile = config.tiles[index]
+            guard NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil else {
+                let reason = texts.appNotInstalled(bundleID)
+                lastError = texts.tileError(title: displayTitle(tile), reason: reason)
+                onFeedback?(slot, reason)
+                return
+            }
+            run(tile.action) { [weak self] error in
+                // Die Seite ist schon zu sehen: Der Grund steht nur im Menü.
                 if let error { self?.lastError = texts.tileError(title: displayTitle(tile), reason: error) }
-                self?.onFeedback?(index, error)
+            }
+            pages.open(bundleID: bundleID)
+            onPageChange?()
+        case .back:
+            cancelPendingKeys()
+            pages.close()
+            onPageChange?()
+        case .shortcut(let bundleID, _, let combo):
+            let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+            switch gate.request(combo, for: bundleID, token: slot, frontmost: frontmost,
+                                time: ProcessInfo.processInfo.systemUptime) {
+            case .send(let combo):
+                sendKeys(combo, slot: slot)
+            case .activate:
+                bringForward(bundleID, slot: slot)
+            case .ignore:
+                break
             }
         }
+    }
+
+    // MARK: Kürzel einer Programm-Seite
+
+    /// Verwirft Tasten, die noch auf ihr Programm warten (Sperre, Zurück, Seite geschlossen).
+    func cancelPendingKeys() {
+        gate.cancel()
+        waitingSlot = nil
+        stopWaiting()
+    }
+
+    /// Der Name der Kachel auf diesem Platz der offenen Seite, für Fehlermeldungen.
+    private func pageTitle(slot: Int) -> String {
+        guard let open = pages.openTile(in: config.tiles) else { return "" }
+        let shortcuts = config.tiles[open].shortcuts
+        return shortcuts.indices.contains(slot - 1) ? displayTitle(shortcuts[slot - 1]) : displayTitle(config.tiles[open])
+    }
+
+    private func sendKeys(_ combo: KeyCombo, slot: Int) {
+        run(.keys(combo)) { [weak self] error in
+            guard let self else { return }
+            if let error { self.lastError = texts.tileError(title: self.pageTitle(slot: slot), reason: error) }
+            self.onFeedback?(slot, error)
+        }
+    }
+
+    private func failKeys(slot: Int, reason: String) {
+        lastError = texts.tileError(title: pageTitle(slot: slot), reason: reason)
+        onFeedback?(slot, reason)
+    }
+
+    /// Holt das Programm nach vorn (startet es, wenn nötig) und wartet, bis es vorn ist.
+    private func bringForward(_ bundleID: String, slot: Int) {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
+            gate.cancel()
+            return failKeys(slot: slot, reason: texts.appNotInstalled(bundleID))
+        }
+        waitingSlot = slot
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, _ in }
+        guard gateTimer == nil else { return }
+        activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.checkGate() }
+        gateTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.checkGate() }
+    }
+
+    private func checkGate() {
+        let result = gate.update(frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
+                                 time: ProcessInfo.processInfo.systemUptime)
+        if !gate.isWaiting { stopWaiting() }
+        if let expired = result.expired {
+            let name = appDisplayName(bundleID: expired.bundleID) ?? expired.bundleID
+            failKeys(slot: expired.token, reason: texts.appNotInFront(name))
+        }
+        if let combo = result.send, let slot = waitingSlot { sendKeys(combo, slot: slot) }
+        if !gate.isWaiting { waitingSlot = nil }
+    }
+
+    private func stopWaiting() {
+        gateTimer?.invalidate()
+        gateTimer = nil
+        if let activationObserver { NSWorkspace.shared.notificationCenter.removeObserver(activationObserver) }
+        activationObserver = nil
     }
 
     /// Nach dieser Zeit gilt ein Kurzbefehl als hängengeblieben; seine Kachel wird wieder frei.

@@ -47,10 +47,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             self.pointer.controlRunner.config = self.controlStore.config
             self.surface.reloadTiles()
-            // Verschieben am Tap geht nur, wenn sich die Datei auch schreiben lässt.
-            self.controller.setControlReorderEnabled(self.controlStore.document != nil)
+            self.refreshReorder()
         }
-        controller.setControlReorderEnabled(controlStore.document != nil)
+        pointer.controlRunner.onPageChange = { [weak self] in
+            self?.surface.reloadTiles()
+            self?.refreshReorder()
+        }
+        refreshReorder()
         pointer.controlRunner.onTileMoved = { [weak self] from, to in self?.moveControlTile(from: from, to: to) }
         pointer.onDashTileMoved = { [weak self] from, to in
             guard let self else { return }
@@ -136,6 +139,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateShortcutPolling()
     }
 
+    /// Verschieben am Tap geht nur, wenn sich die Datei auch schreiben lässt, und nicht auf der
+    /// Seite eines Programms.
+    private func refreshReorder() {
+        let runner = pointer.controlRunner
+        controller.setControlReorderEnabled(controlStore.document != nil
+            && runner.pages.openTile(in: runner.config.tiles) == nil)
+    }
+
     /// Eine Kachel der Steuerung wurde am Tap verschoben: in die Einstellungsdatei schreiben.
     private func moveControlTile(from: Int, to: Int) {
         let runner = pointer.controlRunner
@@ -177,6 +188,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard force || now - lastLockCheck >= 0.25 else { return }
         lastLockCheck = now
         controller.isLocked = sessionLock.isLocked()
+        // Tasten, die noch auf ihr Programm warten, gehen nach dem Sperren nicht mehr raus.
+        if controller.isLocked { pointer.controlRunner.cancelPendingKeys() }
     }
 
     /// `kill` und Ctrl+C laufen nicht über `applicationWillTerminate`. Ohne dies bliebe eine
