@@ -146,7 +146,9 @@ extension Texts {
         case "down": "↓"
         case "left": "←"
         case "right": "→"
-        default: key.uppercased()
+        default:
+            // „ß“ würde groß zu „SS“.
+            key.uppercased().count == key.count ? key.uppercased() : key
         }
     }
 }

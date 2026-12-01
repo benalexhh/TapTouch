@@ -251,14 +251,17 @@ public struct ControlDocument {
             let taken = tiles.enumerated().contains { $0.offset != index && $0.element.action == .keys(keys) }
             guard !taken else { return .duplicate }
         }
-        let before = fileData()
-        let changed = editMain { list in
+        var copy = self
+        let written = copy.editMain { list in
             list[index]["titel"] = Self.cleaned(title)
             list[index]["symbol"] = Self.cleaned(symbol)
             if keys != old { list[index]["wert"] = keys.fileText }
         }
-        guard changed else { return .missing }
-        return fileData() == before ? .unchanged : .saved
+        guard written else { return .missing }
+        // Gleich gelesen heißt unverändert: Eine von Hand anders geschriebene Zeile bleibt, wie sie ist.
+        guard copy.tiles != tiles else { return .unchanged }
+        self = copy
+        return .saved
     }
 
     /// Ändert eine Kachel auf der Seite eines Programms; ganz oder gar nicht: Wird ein Teil
@@ -295,7 +298,8 @@ public struct ControlDocument {
         }
         if let alternates { copy.setAlternates(alternates, at: index, ofTile: tile) }
         if site != current.site, !copy.setSite(site, at: index, ofTile: tile) { return .full }
-        guard copy.fileData() != fileData() else { return .unchanged }
+        // Gleich gelesen heißt unverändert: Eine von Hand anders geschriebene Zeile bleibt, wie sie ist.
+        guard copy.tiles != tiles else { return .unchanged }
         self = copy
         return .saved
     }

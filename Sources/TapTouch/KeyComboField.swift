@@ -91,10 +91,19 @@ struct KeyComboField: View {
     @State private var key: String?
     /// Die zuletzt gedrückte Taste ließ sich nicht verwenden.
     @State private var refused = false
+    /// Das Kürzel, mit dem das Feld geöffnet wurde. Es darf bleiben, auch wenn die aktive
+    /// Belegung seine Taste nicht senden kann.
+    private let initial: KeyCombo?
+    /// Zählt Wechsel der Tastaturbelegung, damit die Auswahl sich neu aufbaut.
+    @State private var layoutChanges = 0
+
+    private static let layoutChanged =
+        Notification.Name("com.apple.Carbon.TISNotifySelectedKeyboardInputSourceChanged")
 
     init(combo: Binding<KeyCombo?>, keyLabels: KeyLabelProvider) {
         _combo = combo
         self.keyLabels = keyLabels
+        initial = combo.wrappedValue
         _modifiers = State(initialValue: combo.wrappedValue?.modifiers ?? [])
         _key = State(initialValue: combo.wrappedValue?.key)
     }
@@ -139,6 +148,7 @@ struct KeyComboField: View {
                     }
                     .fixedSize()
                     .padding(.leading, 8)
+                    .id(layoutChanges)
                 }
                 if refused {
                     Text(texts.keyNotUsable).font(.callout).foregroundStyle(.orange)
@@ -148,6 +158,10 @@ struct KeyComboField: View {
             }
         }
         .onDisappear { recorder.stop() }
+        .onReceive(DistributedNotificationCenter.default().publisher(for: Self.layoutChanged)) { _ in
+            // Erst nachdem `keyLabels` die neue Belegung geladen hat.
+            DispatchQueue.main.async { layoutChanges += 1 }
+        }
     }
 
     /// Schalter oder Auswahl wurden bedient.
@@ -156,7 +170,19 @@ struct KeyComboField: View {
         // (etwa im Feld „Name“) still das eingestellte Kürzel.
         recorder.stop()
         refused = false
-        combo = key.map { KeyCombo(modifiers: modifiers, key: $0) }
+        guard let key else {
+            combo = nil
+            return
+        }
+        let wanted = KeyCombo(modifiers: modifiers, key: key)
+        guard KeyEntry.mayUse(wanted, initial: initial, canSend: { keyLabels.keyCode(for: $0) != nil }) else {
+            // Zurück auf das, was im Feld steht.
+            refused = true
+            modifiers = combo?.modifiers ?? []
+            self.key = combo?.key
+            return
+        }
+        combo = wanted
     }
 
     private func record() {

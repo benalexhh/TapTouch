@@ -37,6 +37,12 @@ public enum KeyEntry {
         return isWritable(combo) ? combo : nil
     }
 
+    /// Darf das Feld dieses Kürzel übernehmen? Eine Taste, die die aktive Belegung nicht senden
+    /// kann, darf stehen bleiben, wie sie war (`initial`), aber nicht zu etwas Neuem werden.
+    public static func mayUse(_ combo: KeyCombo, initial: KeyCombo?, canSend: (String) -> Bool) -> Bool {
+        combo == initial || canSend(combo.key)
+    }
+
     private static let offered: [String] =
         "abcdefghijklmnopqrstuvwxyz0123456789".map(String.init)
         + ["space", "return", "tab", "delete", "esc", "left", "right", "up", "down"]

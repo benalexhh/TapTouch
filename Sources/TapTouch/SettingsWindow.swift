@@ -309,6 +309,7 @@ private struct ControlsTab: View {
                         .help(texts.removeTile)
                         .disabled(!model.canEditControls)
                     }
+                    .contentShape(Rectangle())
                     .tag(index)
                     .simultaneousGesture(TapGesture(count: 2).onEnded {
                         if isKeyTile(tile), model.canEditControls {
