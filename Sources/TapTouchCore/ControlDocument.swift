@@ -1,5 +1,18 @@
 import Foundation
 
+/// Was aus einer Änderung an der Einstellungsdatei wurde.
+public enum DocumentChange: Equatable, Sendable {
+    case saved
+    /// Es gab nichts zu ändern.
+    case unchanged
+    /// Kein Platz: die Steuerung oder die Seite (für diese Webseite) ist voll.
+    case full
+    /// Dasselbe Tastenkürzel liegt dort schon.
+    case duplicate
+    /// An der Stelle liegt nicht (mehr), was geändert werden sollte.
+    case missing
+}
+
 /// Die Einstellungsdatei der Steuerung zum Bearbeiten.
 ///
 /// Hält jeden Eintrag so, wie er in der Datei steht (alle Felder, auch unbekannte, und die
@@ -179,6 +192,112 @@ public struct ControlDocument {
             list[index]["seite"] = Self.cleaned(site)
             return true
         }
+    }
+
+    // MARK: Tastenkürzel
+
+    /// Ändert die Liste der Hauptseite. Ergibt die Änderung keine gültige Datei, bleibt alles,
+    /// wie es war.
+    private mutating func editMain(_ change: (inout [[String: Any]]) -> Void) -> Bool {
+        let before = entries
+        change(&entries)
+        guard let config = ControlConfig.parse(fileData(), texts: Texts(language: .english)).config,
+              config.problems.isEmpty, config.tiles.count == entries.count else {
+            entries = before
+            return false
+        }
+        tiles = config.tiles
+        return true
+    }
+
+    private static func keyEntry(_ combo: KeyCombo, title: String?, symbol: String?, site: String?) -> [String: Any] {
+        var entry: [String: Any] = ["aktion": "tasten", "wert": combo.fileText]
+        if let title = cleaned(title) { entry["titel"] = title }
+        if let symbol = cleaned(symbol) { entry["symbol"] = symbol }
+        if let site = cleaned(site) { entry["seite"] = site }
+        return entry
+    }
+
+    /// Legt eine Tastenkürzel-Kachel ans Ende der Hauptseite.
+    public mutating func addKeys(_ combo: KeyCombo, title: String?, symbol: String?) -> DocumentChange {
+        guard tiles.count < ControlLayout.maxTiles else { return .full }
+        guard !tiles.contains(where: { $0.action == .keys(combo) }) else { return .duplicate }
+        let entry = Self.keyEntry(combo, title: title, symbol: symbol, site: nil)
+        return editMain { $0.append(entry) } ? .saved : .missing
+    }
+
+    /// Legt eine Tastenkürzel-Kachel auf die Seite des Programms `tile`. Doppelt ist dasselbe
+    /// Kürzel für dieselbe Webseite.
+    public mutating func addKeys(_ combo: KeyCombo, title: String?, symbol: String?, site: String?,
+                                 toTile tile: Int) -> DocumentChange {
+        guard tiles.indices.contains(tile), case .app = tiles[tile].action else { return .missing }
+        let site = Self.cleaned(site)
+        let existing = tiles[tile].shortcuts
+        guard !existing.contains(where: { $0.action == .keys(combo) && $0.site == site }) else { return .duplicate }
+        guard PageView.canAdd(site: site, to: existing) else { return .full }
+        let entry = Self.keyEntry(combo, title: title, symbol: symbol, site: site)
+        let added = editPage(ofTile: tile) { list in
+            list.append(entry)
+            return true
+        }
+        return added ? .saved : .missing
+    }
+
+    /// Ändert Name, Symbol und Kürzel einer Tastenkürzel-Kachel der Hauptseite; ganz oder gar nicht.
+    /// Der Wert in der Datei wird nur neu geschrieben, wenn sich das Kürzel ändert.
+    public mutating func editKeyTile(at index: Int, title: String?, symbol: String?, keys: KeyCombo) -> DocumentChange {
+        guard tiles.indices.contains(index), case .keys(let old) = tiles[index].action else { return .missing }
+        if keys != old {
+            let taken = tiles.enumerated().contains { $0.offset != index && $0.element.action == .keys(keys) }
+            guard !taken else { return .duplicate }
+        }
+        let before = fileData()
+        let changed = editMain { list in
+            list[index]["titel"] = Self.cleaned(title)
+            list[index]["symbol"] = Self.cleaned(symbol)
+            if keys != old { list[index]["wert"] = keys.fileText }
+        }
+        guard changed else { return .missing }
+        return fileData() == before ? .unchanged : .saved
+    }
+
+    /// Ändert eine Kachel auf der Seite eines Programms; ganz oder gar nicht: Wird ein Teil
+    /// abgelehnt, bleibt die Datei, wie sie war.
+    /// `keys`: das neue Kürzel einer Tastenkürzel-Kachel; `nil` lässt es. `alternates`: die
+    /// weiteren Namen eines Menübefehls; `nil` lässt sie. `site`: `nil` für keine Webseite.
+    public mutating func editShortcut(at index: Int, ofTile tile: Int, title: String?, symbol: String?,
+                                      keys: KeyCombo?, alternates: [String]?, site: String?) -> DocumentChange {
+        guard tiles.indices.contains(tile), tiles[tile].shortcuts.indices.contains(index) else { return .missing }
+        let shortcuts = tiles[tile].shortcuts
+        let current = shortcuts[index]
+        let site = Self.cleaned(site)
+        var newKeys: KeyCombo?
+        if case .keys(let old) = current.action {
+            let wanted = keys ?? old
+            if wanted != old { newKeys = wanted }
+            if wanted != old || site != current.site {
+                let taken = shortcuts.enumerated().contains {
+                    $0.offset != index && $0.element.action == .keys(wanted) && $0.element.site == site
+                }
+                guard !taken else { return .duplicate }
+            }
+        } else if keys != nil {
+            return .missing
+        }
+        var copy = self
+        copy.updateShortcut(at: index, ofTile: tile, title: title, symbol: symbol)
+        if let newKeys {
+            let written = copy.editPage(ofTile: tile) { list in
+                list[index]["wert"] = newKeys.fileText
+                return true
+            }
+            guard written else { return .missing }
+        }
+        if let alternates { copy.setAlternates(alternates, at: index, ofTile: tile) }
+        if site != current.site, !copy.setSite(site, at: index, ofTile: tile) { return .full }
+        guard copy.fileData() != fileData() else { return .unchanged }
+        self = copy
+        return .saved
     }
 
     private static func cleaned(_ text: String?) -> String? {
