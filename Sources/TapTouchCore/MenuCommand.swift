@@ -74,15 +74,6 @@ public enum MenuCommand {
         }
     }
 
-    private static let namedKeys: [Int: String] = {
-        var keys = [36: "return", 48: "tab", 49: "space", 51: "delete", 53: "esc",
-                    123: "left", 124: "right", 125: "down", 126: "up"]
-        for (index, code) in [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111].enumerated() {
-            keys[code] = "f\(index + 1)"
-        }
-        return keys
-    }()
-
     /// Das Tastenkürzel eines Menüeintrags aus den Angaben von macOS: Zeichen, Zusatztasten als
     /// Zahl (0 nur ⌘, +1 ⇧, +2 ⌥, +4 ⌃, 8 ohne ⌘, 16 Globus-Taste) und bei Sondertasten die
     /// Tastennummer. `nil`, wenn es keines gibt oder es sich in der Datei nicht schreiben lässt.
@@ -90,7 +81,7 @@ public enum MenuCommand {
         guard let modifiers, modifiers >= 0, modifiers & 16 == 0, modifiers < 16 else { return nil }
         let key: String
         if let virtualKey, virtualKey >= 0 {
-            guard let named = namedKeys[virtualKey] else { return nil }
+            guard let named = KeyEntry.namedKey(virtualKey: virtualKey) else { return nil }
             key = named
         } else {
             guard let character, !character.isEmpty else { return nil }

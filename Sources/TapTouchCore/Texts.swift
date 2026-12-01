@@ -131,7 +131,12 @@ extension Texts {
     public func notation(for combo: KeyCombo) -> String {
         let order: [(KeyModifier, String)] = [(.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")]
         let modifiers = order.filter { combo.modifiers.contains($0.0) }.map(\.1).joined()
-        let key: String = switch combo.key {
+        return modifiers + keyName(combo.key)
+    }
+
+    /// Wie eine Taste in Mac-Schreibweise heißt: `space` → Leertaste, `up` → ↑, `j` → J.
+    public func keyName(_ key: String) -> String {
+        switch key {
         case "space": pick("Leertaste", "Space")
         case "return": "↩"
         case "tab": "⇥"
@@ -141,9 +146,8 @@ extension Texts {
         case "down": "↓"
         case "left": "←"
         case "right": "→"
-        default: combo.key.uppercased()
+        default: key.uppercased()
         }
-        return modifiers + key
     }
 }
 
@@ -319,7 +323,7 @@ extension Texts {
     public var otherNames: String { pick("Weitere Namen", "Other Names") }
     public var otherNamesHint: String { pick("Manche Befehle heißen je nach Zustand anders. Wähle den anderen Namen, während das Programm ihn zeigt.", "Some commands change their name with their state. Choose the other name while the app shows it.") }
     public var chooseOtherName: String { pick("Weiteren Namen wählen", "Choose Another Name") }
-    public var pageEmpty: String { pick("Noch keine Kürzel. Füge einen Menübefehl hinzu.", "No key combinations yet. Add a menu command.") }
+    public var pageEmpty: String { pick("Noch keine Kacheln. Füge einen Menübefehl oder ein Tastenkürzel hinzu.", "No tiles yet. Add a menu command or a key combination.") }
     public var save: String { pick("Sichern", "Save") }
     public var cancel: String { pick("Abbrechen", "Cancel") }
     public var removeOtherName: String { pick("Namen entfernen", "Remove name") }
@@ -335,4 +339,16 @@ extension Texts {
         pick("Für diese Webseite ist die Seite voll (\(limit) Kacheln).",
              "The page is full for this web site (\(limit) tiles).")
     }
+
+    // Tastenkürzel im Einstellungsfenster
+    public var addKeyCombo: String { pick("Tastenkürzel hinzufügen …", "Add Key Combination…") }
+    public var labelKeyCombo: String { pick("Tastenkürzel", "Key Combination") }
+    public var record: String { pick("Aufnehmen", "Record") }
+    public var recording: String { pick("Tasten drücken …", "Press keys…") }
+    public var noKeyCombo: String { pick("Kein Kürzel", "None") }
+    public var labelKey: String { pick("Taste", "Key") }
+    public var chooseKey: String { pick("Taste wählen", "Choose a key") }
+    public var systemKeysHint: String { pick("Kürzel, die macOS selbst abfängt (z. B. ⌘Leertaste), stellst du mit den Schaltern ein.", "Set combinations that macOS itself intercepts (such as ⌘Space) with the switches.") }
+    public var keyNotUsable: String { pick("Diese Taste lässt sich nicht verwenden.", "This key cannot be used.") }
+    public var keyComboAlreadyThere: String { pick("Dieses Kürzel liegt dort schon.", "This key combination is already there.") }
 }

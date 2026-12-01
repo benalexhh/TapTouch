@@ -122,7 +122,7 @@ import Testing
             (g.otherNames, e.otherNames, "Weitere Namen", "Other Names"),
             (g.otherNamesHint, e.otherNamesHint, "Manche Befehle heißen je nach Zustand anders. Wähle den anderen Namen, während das Programm ihn zeigt.", "Some commands change their name with their state. Choose the other name while the app shows it."),
             (g.chooseOtherName, e.chooseOtherName, "Weiteren Namen wählen", "Choose Another Name"),
-            (g.pageEmpty, e.pageEmpty, "Noch keine Kürzel. Füge einen Menübefehl hinzu.", "No key combinations yet. Add a menu command."),
+            (g.pageEmpty, e.pageEmpty, "Noch keine Kacheln. Füge einen Menübefehl oder ein Tastenkürzel hinzu.", "No tiles yet. Add a menu command or a key combination."),
             (g.save, e.save, "Sichern", "Save"),
             (g.cancel, e.cancel, "Abbrechen", "Cancel"),
             (g.removeOtherName, e.removeOtherName, "Namen entfernen", "Remove name"),
