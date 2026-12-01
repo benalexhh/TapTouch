@@ -7,26 +7,40 @@ import TapTouchCore
 /// Kürzel, die macOS selbst abfängt, kommen hier nie an; dafür hat das Feld Schalter.
 final class KeyRecorder: ObservableObject {
     @Published private(set) var isRecording = false
+    private var capture = KeyCapture()
     private var monitor: Any?
     private var resignObserver: NSObjectProtocol?
 
     private static let escapeKeyCode: UInt16 = 53
 
-    /// `onKey` bekommt den ersten Druck einer Taste, die keine reine Zusatztaste ist; die
-    /// Aufnahme ist dann schon beendet. `esc` allein beendet sie ohne `onKey`.
+    /// `onKey` bekommt den ersten Druck einer Taste, die keine reine Zusatztaste ist; es wird
+    /// dann nicht mehr aufgenommen. `esc` allein beendet die Aufnahme ohne `onKey`.
+    /// Bleibt die Taste gehalten, erreicht auch ihre Wiederholung das Fenster nicht.
     func start(onKey: @escaping (_ virtualKey: Int, _ modifiers: Set<KeyModifier>) -> Void) {
         stop()
+        capture.start()
         isRecording = true
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
-            guard let self, self.isRecording else { return event }
-            // Eine schon vorher gehaltene Taste wiederholt sich nur: nicht aufnehmen, aber schlucken.
-            guard !event.isARepeat else { return nil }
-            let modifiers = Self.modifiers(of: event.modifierFlags)
-            self.stop()
-            if !(event.keyCode == Self.escapeKeyCode && modifiers.isEmpty) {
-                onKey(Int(event.keyCode), modifiers)
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] event in
+            guard let self else { return event }
+            if event.type == .keyUp {
+                self.capture.keyReleased()
+                self.sync()
+                return event
             }
-            return nil
+            let verdict = self.capture.keyDown(isRepeat: event.isARepeat)
+            self.sync()
+            switch verdict {
+            case .pass:
+                return event
+            case .swallow:
+                return nil
+            case .capture:
+                let modifiers = Self.modifiers(of: event.modifierFlags)
+                if !(event.keyCode == Self.escapeKeyCode && modifiers.isEmpty) {
+                    onKey(Int(event.keyCode), modifiers)
+                }
+                return nil
+            }
         }
         // Ist das Fenster nicht mehr vorn, kämen die Tasten ohnehin nicht mehr an.
         resignObserver = NotificationCenter.default.addObserver(
@@ -37,11 +51,18 @@ final class KeyRecorder: ObservableObject {
     }
 
     func stop() {
+        capture.stop()
+        sync()
+    }
+
+    /// Gleicht Anzeige und Monitor mit dem Ablauf ab: Ist er zu Ende, hört niemand mehr mit.
+    private func sync() {
+        if isRecording != capture.isRecording { isRecording = capture.isRecording }
+        guard !capture.isActive else { return }
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
         resignObserver = nil
-        if isRecording { isRecording = false }
     }
 
     deinit {
@@ -131,6 +152,9 @@ struct KeyComboField: View {
 
     /// Schalter oder Auswahl wurden bedient.
     private func apply() {
+        // Wer die Schalter bedient, nimmt nicht mehr auf: Sonst ersetzte der nächste Tastendruck
+        // (etwa im Feld „Name“) still das eingestellte Kürzel.
+        recorder.stop()
         refused = false
         combo = key.map { KeyCombo(modifiers: modifiers, key: $0) }
     }
