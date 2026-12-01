@@ -20,6 +20,8 @@ final class SettingsModel: ObservableObject {
 
     let controlStore: ControlConfigStore
     let dashStore: DashStore
+    /// Für das Tastenkürzel-Feld: welche Taste welches Zeichen erzeugt.
+    let keyLabels = KeyLabelProvider()
 
     init(controlStore: ControlConfigStore, dashStore: DashStore) {
         self.controlStore = controlStore
@@ -133,28 +135,65 @@ final class SettingsModel: ObservableObject {
         edit { $0.moveShortcut(from: from, to: to, ofTile: tile) }
     }
 
+    // MARK: Tastenkürzel
+
+    /// Führt eine Änderung aus, die ihr Ergebnis nennt. Liefert die Meldung für das Blatt, wenn
+    /// nichts gespeichert wurde; `nil`, wenn gespeichert ist oder es nichts zu ändern gab.
+    private func change(onPage: Bool, site: String? = nil,
+                        _ body: (inout ControlDocument) -> DocumentChange) -> String? {
+        controlNote = nil
+        var result: DocumentChange?
+        let saved = edit { result = body(&$0) }
+        switch result {
+        case nil, .missing:
+            return texts.settingsFileChanged
+        case .saved:
+            return saved ? nil : (saveProblem ?? texts.settingsFileChanged)
+        case .unchanged:
+            return nil
+        case .full:
+            if !onPage { return texts.controlsCapacity(ControlLayout.maxTiles) }
+            return site == nil ? texts.pageCapacity(ControlLayout.maxPageShortcuts)
+                               : texts.pageFullForSite(ControlLayout.maxPageShortcuts)
+        case .duplicate:
+            return texts.keyComboAlreadyThere
+        }
+    }
+
+    /// Eine Tastenkürzel-Kachel auf die Hauptseite legen.
+    func addKeys(_ combo: KeyCombo, title: String?, symbol: String?) -> String? {
+        change(onPage: false) { $0.addKeys(combo, title: title, symbol: symbol) }
+    }
+
+    /// `expected`: die Programm-Kachel, für die das Blatt geöffnet wurde.
+    func addKeys(_ combo: KeyCombo, title: String?, symbol: String?, site: String?, to expected: ControlTile,
+                 atTile tile: Int) -> String? {
+        change(onPage: true, site: site) { document in
+            guard document.holds(expected, atTile: tile) else { return .missing }
+            return document.addKeys(combo, title: title, symbol: symbol, site: site, toTile: tile)
+        }
+    }
+
+    /// `expected`: die Tastenkürzel-Kachel der Hauptseite, für die das Blatt geöffnet wurde.
+    func editKeyTile(_ expected: ControlTile, at index: Int, title: String?, symbol: String?,
+                     keys: KeyCombo) -> String? {
+        change(onPage: false) { document in
+            guard document.holds(expected, atTile: index) else { return .missing }
+            return document.editKeyTile(at: index, title: title, symbol: symbol, keys: keys)
+        }
+    }
+
+    /// Ändert eine Kachel auf der Seite eines Programms, ganz oder gar nicht.
     /// `expected`: die Kachel, für die das Blatt geöffnet wurde. Liegt dort inzwischen eine
     /// andere, wird nichts geändert.
-    /// `alternates`: die weiteren Namen eines Menübefehls; `nil` lässt sie, wie sie sind.
-    /// `site`: die Webseite der Kachel; `nil` für keine.
+    /// `keys`: das Kürzel einer Tastenkürzel-Kachel; `alternates`: die weiteren Namen eines
+    /// Menübefehls; beide `nil` lassen es, wie es ist. `site`: die Webseite; `nil` für keine.
     func updateShortcut(_ expected: ControlTile, at index: Int, ofTile tile: Int, title: String?, symbol: String?,
-                        alternates: [String]?, site: String?) {
-        controlNote = nil
-        var found = false
-        var siteRefused = false
-        edit { document in
-            guard document.holds(expected, at: index, ofTile: tile) else { return }
-            found = true
-            document.updateShortcut(at: index, ofTile: tile, title: title, symbol: symbol)
-            if let alternates { document.setAlternates(alternates, at: index, ofTile: tile) }
-            // Abgelehnt wird die Webseite nur, wenn für sie kein Platz mehr auf der Seite ist.
-            if expected.site != site, !document.setSite(site, at: index, ofTile: tile) { siteRefused = true }
-        }
-        if !found {
-            controlNote = texts.settingsFileChanged
-        } else if siteRefused {
-            controlNote = site == nil ? texts.pageCapacity(ControlLayout.maxPageShortcuts)
-                                      : texts.pageFullForSite(ControlLayout.maxPageShortcuts)
+                        keys: KeyCombo?, alternates: [String]?, site: String?) -> String? {
+        change(onPage: true, site: site) { document in
+            guard document.holds(expected, at: index, ofTile: tile) else { return .missing }
+            return document.editShortcut(at: index, ofTile: tile, title: title, symbol: symbol, keys: keys,
+                                         alternates: alternates, site: site)
         }
     }
 
@@ -208,6 +247,20 @@ private struct ControlsTab: View {
     @State private var selection: Int?
     /// Was die gewählte Kachel tut. Liegt an ihrer Stelle etwas anderes, endet die Auswahl.
     @State private var selectedAction: TileAction?
+    @State private var addingKeys = false
+    @State private var editingKeys: KeyEditTarget?
+
+    /// Das Blatt merkt sich, wofür es geöffnet wurde: Ändert sich die Datei darunter, schließt
+    /// es, statt eine andere Kachel zu treffen.
+    private struct KeyEditTarget: Identifiable {
+        let id: Int
+        let tile: ControlTile
+    }
+
+    private func isKeyTile(_ tile: ControlTile) -> Bool {
+        if case .keys = tile.action { return true }
+        return false
+    }
 
     /// Die gewählte Kachel, wenn sie ein Programm ist.
     private var selectedApp: Int? {
@@ -235,6 +288,16 @@ private struct ControlsTab: View {
                             Text(kind(of: tile)).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
+                        if isKeyTile(tile) {
+                            Button {
+                                editingKeys = KeyEditTarget(id: index, tile: tile)
+                            } label: {
+                                Image(systemName: "pencil")
+                            }
+                            .buttonStyle(.borderless)
+                            .help(texts.editTile)
+                            .disabled(!model.canEditControls)
+                        }
                         Button {
                             // Die Stellen verschieben sich: Die Auswahl gälte sonst einer anderen Kachel.
                             selection = nil
@@ -247,6 +310,11 @@ private struct ControlsTab: View {
                         .disabled(!model.canEditControls)
                     }
                     .tag(index)
+                    .simultaneousGesture(TapGesture(count: 2).onEnded {
+                        if isKeyTile(tile), model.canEditControls {
+                            editingKeys = KeyEditTarget(id: index, tile: tile)
+                        }
+                    })
                 }
                 .onMove {
                     selection = nil
@@ -268,21 +336,38 @@ private struct ControlsTab: View {
             HStack {
                 Button(texts.addApp) { chooseApps() }
                     .disabled(!model.canEditControls || model.controlsAreFull)
-                if model.controlsAreFull {
-                    Text(texts.controlsCapacity(ControlLayout.maxTiles)).font(.callout).foregroundStyle(.secondary)
-                }
+                Button(texts.addKeyCombo) { addingKeys = true }
+                    .disabled(!model.canEditControls || model.controlsAreFull)
                 Spacer()
                 Button(texts.openFile) { model.openFile() }
+            }
+            if model.controlsAreFull {
+                Text(texts.controlsCapacity(ControlLayout.maxTiles)).font(.callout).foregroundStyle(.secondary)
             }
             Text(texts.controlsHint)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
         .padding(.top, 8)
+        .sheet(isPresented: $addingKeys) {
+            KeyTileSheet(keyLabels: model.keyLabels, showsSite: false, fallbackSymbol: "square.grid.2x2") { combo, title, symbol, _ in
+                model.addKeys(combo, title: title, symbol: symbol)
+            }
+        }
+        .sheet(item: $editingKeys) { target in
+            KeyTileSheet(keyLabels: model.keyLabels, editing: target.tile, showsSite: false,
+                         fallbackSymbol: "square.grid.2x2") { combo, title, symbol, _ in
+                model.editKeyTile(target.tile, at: target.id, title: title, symbol: symbol, keys: combo)
+            }
+        }
         .onChange(of: selection) {
             selectedAction = selection.flatMap { model.tiles.indices.contains($0) ? model.tiles[$0].action : nil }
         }
         .onChange(of: model.tiles) {
+            if let editingKeys, !(model.tiles.indices.contains(editingKeys.id)
+                && model.tiles[editingKeys.id] == editingKeys.tile) {
+                self.editingKeys = nil
+            }
             guard let selection else { return }
             if !model.tiles.indices.contains(selection) || model.tiles[selection].action != selectedAction {
                 self.selection = nil

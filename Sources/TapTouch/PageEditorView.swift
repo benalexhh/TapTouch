@@ -9,12 +9,13 @@ func defaultPageSymbol(for tile: ControlTile) -> String {
 }
 
 /// Die Seite eines Programms im Einstellungsfenster: ihre Kacheln ansehen, umsortieren,
-/// entfernen, bearbeiten, und Menübefehle hinzufügen.
+/// entfernen, bearbeiten, und Menübefehle und Tastenkürzel hinzufügen.
 struct PageEditorView: View {
     @ObservedObject var model: SettingsModel
     /// Die Stelle der Programm-Kachel in der Steuerung.
     let tileIndex: Int
     @State private var adding: AddTarget?
+    @State private var addingKeys: AddTarget?
     @State private var editing: EditTarget?
 
     /// Die Blätter merken sich, wofür sie geöffnet wurden: Ändert sich die Datei darunter,
@@ -54,8 +55,16 @@ struct PageEditorView: View {
                     .frame(height: 170)
                 }
                 // Ob noch Platz ist, hängt von der Webseite ab: Das entscheidet das Blatt.
-                Button(texts.addMenuCommand) { adding = AddTarget(tile: tile) }
-                    .disabled(!model.canEditControls)
+                HStack {
+                    Button(texts.addMenuCommand) { adding = AddTarget(tile: tile) }
+                    Button(texts.addKeyCombo) { addingKeys = AddTarget(tile: tile) }
+                }
+                .disabled(!model.canEditControls)
+            }
+            .sheet(item: $addingKeys) { target in
+                KeyTileSheet(keyLabels: model.keyLabels, showsSite: true, fallbackSymbol: "keyboard") { combo, title, symbol, site in
+                    model.addKeys(combo, title: title, symbol: symbol, site: site, to: target.tile, atTile: tileIndex)
+                }
             }
             .sheet(item: $adding) { target in
                 MenuCommandSheet(bundleID: bundleID, existing: target.tile.shortcuts) { path, title, symbol, site in
@@ -63,14 +72,15 @@ struct PageEditorView: View {
                 }
             }
             .sheet(item: $editing) { target in
-                ShortcutEditSheet(bundleID: bundleID, tile: target.shortcut) { title, symbol, alternates, site in
+                ShortcutEditSheet(bundleID: bundleID, tile: target.shortcut, keyLabels: model.keyLabels) { title, symbol, keys, alternates, site in
                     model.updateShortcut(target.shortcut, at: target.id, ofTile: tileIndex, title: title,
-                                         symbol: symbol, alternates: alternates, site: site)
+                                         symbol: symbol, keys: keys, alternates: alternates, site: site)
                 }
             }
             .onChange(of: model.tiles) {
                 let current = self.tile
                 if let adding, current != adding.tile { self.adding = nil }
+                if let addingKeys, current != addingKeys.tile { self.addingKeys = nil }
                 if let editing, !(current?.shortcuts.indices.contains(editing.id) == true
                     && current?.shortcuts[editing.id] == editing.shortcut) {
                     self.editing = nil
@@ -129,11 +139,16 @@ struct PageEditorView: View {
     }
 }
 
-/// Name und Symbol einer Kachel ändern; bei einem Menübefehl auch seine weiteren Namen.
+/// Name, Symbol und Webseite einer Kachel ändern; bei einem Tastenkürzel auch das Kürzel, bei
+/// einem Menübefehl seine weiteren Namen.
 struct ShortcutEditSheet: View {
     let tile: ControlTile
-    /// Titel, Symbol, bei Menübefehlen die weiteren Namen, und die Webseite.
-    let onSave: (String?, String?, [String]?, String?) -> Void
+    let keyLabels: KeyLabelProvider
+    /// Titel, Symbol, bei Tastenkürzeln das Kürzel, bei Menübefehlen die weiteren Namen, und die
+    /// Webseite. Liefert die Meldung, wenn nichts gespeichert wurde.
+    let onSave: (String?, String?, KeyCombo?, [String]?, String?) -> String?
+    @State private var combo: KeyCombo?
+    @State private var problem: String?
     @StateObject private var loader: MenuLoader
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
@@ -141,9 +156,16 @@ struct ShortcutEditSheet: View {
     @State private var alternates: [String]
     @State private var siteText: String
 
-    init(bundleID: String, tile: ControlTile, onSave: @escaping (String?, String?, [String]?, String?) -> Void) {
+    init(bundleID: String, tile: ControlTile, keyLabels: KeyLabelProvider,
+         onSave: @escaping (String?, String?, KeyCombo?, [String]?, String?) -> String?) {
         self.tile = tile
+        self.keyLabels = keyLabels
         self.onSave = onSave
+        if case .keys(let existing) = tile.action {
+            _combo = State(initialValue: existing)
+        } else {
+            _combo = State(initialValue: nil)
+        }
         _loader = StateObject(wrappedValue: MenuLoader(bundleID: bundleID))
         _name = State(initialValue: tile.title ?? "")
         _symbol = State(initialValue: tile.symbol)
@@ -158,6 +180,11 @@ struct ShortcutEditSheet: View {
     private var menuPath: MenuPath? {
         if case .menu(let path) = tile.action { return path }
         return nil
+    }
+
+    private var isKeyTile: Bool {
+        if case .keys = tile.action { return true }
+        return false
     }
 
     /// Die anderen Einträge desselben Menüs, die sich als weiterer Name anbieten.
@@ -181,10 +208,14 @@ struct ShortcutEditSheet: View {
                 LabeledContent(texts.labelSymbol) {
                     SymbolPicker(symbol: $symbol, fallback: defaultPageSymbol(for: tile))
                 }
+                if isKeyTile { KeyComboField(combo: $combo, keyLabels: keyLabels) }
                 SiteFieldRow(text: $siteText)
             }
             if !SiteField(siteText).isValid {
                 Text(texts.siteNotAHost).font(.callout).foregroundStyle(.orange)
+            }
+            if let problem {
+                Text(problem).font(.callout).foregroundStyle(.orange)
             }
             if menuPath != nil {
                 VStack(alignment: .leading, spacing: 6) {
@@ -222,15 +253,18 @@ struct ShortcutEditSheet: View {
                 Button(texts.cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button(texts.save) {
-                    onSave(name, symbol, menuPath == nil ? nil : alternates, SiteField(siteText).host)
-                    dismiss()
+                    problem = onSave(name, symbol, isKeyTile ? combo : nil, menuPath == nil ? nil : alternates,
+                                     SiteField(siteText).host)
+                    if problem == nil { dismiss() }
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(!SiteField(siteText).isValid)
+                .disabled(!SiteField(siteText).isValid || (isKeyTile && combo == nil))
             }
         }
         .padding(20)
-        .frame(width: 440)
+        .frame(width: 460)
+        .onChange(of: combo) { problem = nil }
+        .onChange(of: siteText) { problem = nil }
         .onAppear {
             if menuPath != nil { loader.load() }
         }
@@ -238,6 +272,6 @@ struct ShortcutEditSheet: View {
 
     /// Wie die Kachel ohne eigenen Titel heißt.
     private var defaultName: String {
-        displayTitle(ControlTile(title: nil, symbol: nil, action: tile.action))
+        displayTitle(ControlTile(title: nil, symbol: nil, action: combo.map { .keys($0) } ?? tile.action))
     }
 }

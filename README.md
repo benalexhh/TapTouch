@@ -153,9 +153,10 @@ Datei beim ersten Start mit einer Startbelegung an. Änderungen wirken
 sofort nach dem Speichern. Im Menü: „Steuerung bearbeiten“ und „Steuerung
 neu laden“; dort stehen auch Probleme der Datei und der letzte Fehlschlag.
 
-Programme lassen sich auch ohne Datei hinzufügen: Menü → „Einstellungen …“
-→ „Steuerung“. Dort kann man Kacheln außerdem entfernen und durch Ziehen
-umsortieren. Die App schreibt die Datei dann neu; jeder Eintrag behält
+Programme und Tastenkürzel lassen sich auch ohne Datei hinzufügen: Menü →
+„Einstellungen …“ → „Steuerung“. Dort kann man Kacheln außerdem entfernen
+und durch Ziehen umsortieren; der Stift an einer Tastenkürzel-Kachel
+ändert Name, Symbol und Kürzel. Die App schreibt die Datei dann neu; jeder Eintrag behält
 dabei seine Felder und seine Schreibweise, nur Einrückung und
 Zeilenumbrüche werden vereinheitlicht. Hat die Datei ein Problem, ändert
 das Fenster nichts, bis es behoben ist.
@@ -211,6 +212,17 @@ oben links „Zurück“, danach bis zu 14 Kürzel in der Reihenfolge der
 Datei. Die obere Zeile (Lautstärke, Helligkeit, Wiedergabe) bleibt. Die
 Seite bleibt offen, bis „Zurück“ getippt wird. Auf einer Programm-Seite
 gibt es nur Tastenkürzel; `aktion` darf dort fehlen.
+
+#### Tastenkürzel im Fenster
+
+Im Fenster (Menü → „Einstellungen …“ → „Steuerung“) legt „Tastenkürzel
+hinzufügen …“ eine Kachel an: unter der Liste für die Hauptseite, bei
+einem ausgewählten Programm für dessen Seite. „Aufnehmen“ übernimmt die
+Tasten, die du drückst. Kürzel, die macOS selbst abfängt (⌘Leertaste,
+Mission Control, die Bildschirmfotos, Bildschirm sperren), kommen im
+Fenster nie an; die stellst du mit den vier Schaltern ⌃ ⌥ ⇧ ⌘ und der
+Tastenauswahl ein. Dasselbe Feld steht im Bearbeiten-Dialog jeder
+Tastenkürzel-Kachel.
 
 #### Menübefehle
 
