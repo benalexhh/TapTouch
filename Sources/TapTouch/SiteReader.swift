@@ -40,22 +40,34 @@ enum SiteReader {
         return running.map { AXUIElementCreateApplication($0.processIdentifier) }
     }
 
-    /// Der Rechnername des aktiven Tabs im vordersten Fenster, klein und ohne `www.`; `nil`,
+    /// Der Rechnername des aktiven Tabs im vordersten Fenster (im Video-Vollbild: im Hauptfenster
+    /// dahinter), klein und ohne `www.`; `nil`,
     /// wenn sich keine Adresse lesen lässt oder das Programm nicht antwortet.
     static func currentHost(bundleID: String) -> String? {
         (try? readHost(bundleID: bundleID)) ?? nil
     }
 
     private static func readHost(bundleID: String) throws -> String? {
-        guard let app = application(bundleID),
-              let window = try element(attribute(app, kAXFocusedWindowAttribute))
-                ?? element(attribute(app, kAXMainWindowAttribute)) else { return nil }
+        guard let app = application(bundleID) else { return nil }
+        let deadline = Date().addingTimeInterval(totalTime)
+        let focused = try element(attribute(app, kAXFocusedWindowAttribute))
+        if let focused, let host = try host(inWindow: focused, bundleID: bundleID, deadline: deadline) {
+            return host
+        }
+        // Im Video-Vollbild zeigt Safari das Video in einem eigenen Fenster ohne Adresse (gemessen
+        // am 2026-12-01). Das Browser-Fenster mit dem Tab ist dann weiter das Hauptfenster.
+        guard let main = try element(attribute(app, kAXMainWindowAttribute)),
+              focused.map({ !CFEqual($0, main) }) ?? true else { return nil }
+        return try host(inWindow: main, bundleID: bundleID, deadline: deadline)
+    }
+
+    /// Die Webseite, die dieses Fenster zeigt; `nil`, wenn es keine Adresse nennt.
+    private static func host(inWindow window: AXUIElement, bundleID: String, deadline: Date) throws -> String? {
         if let document = try attribute(window, kAXDocumentAttribute) as? String {
             return SiteIcon.host(from: document)
         }
         // Nur Safari nennt die Adresse statt am Fenster in seinem Adressfeld, ein paar Ebenen tiefer.
         guard BrowserAddress.usesAddressField(bundleID: bundleID) else { return nil }
-        let deadline = Date().addingTimeInterval(totalTime)
         var queue: [(element: AXUIElement, depth: Int)] = [(window, 0)]
         var seen = 0
         while !queue.isEmpty, seen < 150, Date() < deadline {
